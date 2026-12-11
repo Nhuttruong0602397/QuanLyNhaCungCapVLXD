@@ -1,0 +1,2 @@
+@model int
+<a class="notification-bell" href="@Url.Action("Notifications","Features")" aria-label="Thông báo chưa đọc: @Model"><span>♢</span>@if(Model>0){<b>@(Model>99?"99+":Model)</b>}</a>

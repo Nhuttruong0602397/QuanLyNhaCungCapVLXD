@@ -1,0 +1,37 @@
+@using QuanLyNhaCungCapVLXD.Controllers
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Tổng quan";
+    var recent = (IEnumerable<QuanLyNhaCungCapVLXD.Models.PurchaseOrder>)ViewBag.Orders;
+    var ranks = (List<ScoreRow>)ViewBag.Rankings;
+}
+<div class="welcome-row">
+    <div><div class="welcome-kicker">BẢNG ĐIỀU KHIỂN</div><h2>Chào buổi sáng, @(User.FindFirst("DisplayName")?.Value ?? User.Identity?.Name) <span class="wave">✦</span></h2><p>Theo dõi hoạt động mua hàng và chất lượng nhà cung cấp của bạn.</p></div>
+    <a class="btn btn-primary action-button" asp-controller="Management" asp-action="OrderCreate"><span>＋</span> Tạo đơn mua hàng</a>
+</div>
+<div class="stats-grid">
+    <article class="stat-card stat-blue"><div class="stat-icon">♧</div><div class="stat-copy"><small>Nhà cung cấp</small><strong>@ViewBag.SupplierCount</strong><em>Đang hoạt động</em></div><span class="stat-watermark">♧</span></article>
+    <article class="stat-card stat-purple"><div class="stat-icon">🛒</div><div class="stat-copy"><small>Đơn mua hàng</small><strong>@ViewBag.OrderCount</strong><em>Tổng số đơn lưu trữ</em></div><span class="stat-watermark">▣</span></article>
+    <article class="stat-card stat-green"><div class="stat-icon">⇢</div><div class="stat-copy"><small>Giao đúng hạn</small><strong>@ViewBag.OnTime%</strong><em>Trong các đơn đã giao</em></div><span class="stat-watermark">↗</span></article>
+    <article class="stat-card stat-orange"><div class="stat-icon">✓</div><div class="stat-copy"><small>Đạt chất lượng</small><strong>@ViewBag.Quality%</strong><em>Trong các lô đã kiểm tra</em></div><span class="stat-watermark">◇</span></article>
+</div>
+@if (User.IsInRole("Admin"))
+{
+    <div class="dashboard-grid">
+        <section class="panel chart-panel"><div class="panel-heading"><div><span class="section-icon blue-ink">▥</span><div><h2>So sánh hiệu suất nhà cung cấp</h2><small>Điểm tổng hợp theo dữ liệu mua hàng</small></div></div><a asp-controller="Management" asp-action="Evaluations">Chi tiết <span>→</span></a></div><div class="chart-wrap"><canvas id="supplierChart"></canvas></div></section>
+        <section class="panel delivery-panel"><div class="panel-heading"><div><span class="section-icon green-ink">◉</span><div><h2>Tình trạng giao hàng</h2><small>Phân bổ đơn theo trạng thái</small></div></div></div><div class="delivery-chart"><canvas id="deliveryChart"></canvas></div><div class="delivery-legend"><span><i class="legend-dot on-time"></i>Đã giao <b>@ViewBag.OnTimeOrders</b></span><span><i class="legend-dot late"></i>Giao trễ <b>@ViewBag.LateOrders</b></span><span><i class="legend-dot in-transit"></i>Đang xử lý <b>@ViewBag.InTransitOrders</b></span></div></section>
+        <section class="panel ranking-panel"><div class="panel-heading"><div><span class="section-icon gold-ink">♛</span><div><h2>Xếp hạng nhà cung cấp</h2><small>Thang điểm 100</small></div></div><a asp-controller="Management" asp-action="Evaluations">Tất cả →</a></div><div class="table-responsive"><table class="table ranking-table"><thead><tr><th>Hạng</th><th>Nhà cung cấp</th><th>Điểm</th></tr></thead><tbody>@for(var i=0;i<Math.Min(ranks.Count,5);i++){var r=ranks[i];<tr><td><span class="rank-medal rank-@(i+1)">@(r.Total.HasValue?$"{i+1}":"—")</span></td><td><b>@r.Supplier.Name</b><small>@r.Orders đơn đã giao</small></td><td><strong>@(r.Total?.ToString("N1")??"—")</strong></td></tr>}@if(ranks.Count==0){<tr><td colspan="3" class="empty-hint">Chưa có dữ liệu đánh giá.</td></tr>}</tbody></table></div></section>
+    </div>
+}
+<section class="panel recent-panel"><div class="panel-heading"><div><span class="section-icon blue-ink">🛒</span><div><h2>Đơn mua hàng gần đây</h2><small>Các giao dịch mới nhất trong hệ thống</small></div></div><a asp-controller="Management" asp-action="Orders">Xem tất cả <span>→</span></a></div><div class="table-responsive"><table class="table recent-table"><thead><tr><th>Mã đơn</th><th>Vật liệu</th><th>Nhà cung cấp</th><th>Số lượng</th><th>Trạng thái</th><th>Ngày đặt</th><th>Ngày giao</th><th class="text-end">Tổng tiền</th></tr></thead><tbody>@foreach(var o in recent){var badge=o.Status=="Đã giao"?"pill-done":o.Status=="Giao trễ"?"pill-late":o.Status=="Đã hủy"?"pill-cancelled":"pill-progress";<tr><td><a class="code" asp-controller="Management" asp-action="OrderEdit" asp-route-id="@o.Id">@o.Code</a></td><td><b>@o.Material?.Name</b>@if(o.AdditionalLines.Count>0){<small class="table-subline">+ @o.AdditionalLines.Count vật liệu khác</small>}</td><td>@o.Supplier?.Name</td><td>@o.Quantity.ToString("N0") @o.Material?.Unit@if(o.AdditionalLines.Count>0){<small class="table-subline">và @o.AdditionalLines.Sum(l=>l.Quantity).ToString("N0") khác</small>}</td><td><span class="status-pill @badge"><i></i>@o.Status</span></td><td>@o.OrderDate.ToString("dd/MM/yyyy")</td><td>@(o.DeliveredDate?.ToString("dd/MM/yyyy")??"—")</td><td class="text-end"><b>@o.Total.ToString("N0") ₫</b></td></tr>}@if(!recent.Any()){<tr><td colspan="8" class="empty-hint">Chưa có đơn mua hàng.</td></tr>}</tbody></table></div></section>
+@section Scripts {
+    @if (User.IsInRole("Admin"))
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+            const supplierCanvas = document.getElementById('supplierChart');
+            new Chart(supplierCanvas, { type: 'bar', data: { labels: @Html.Raw(JsonSerializer.Serialize(ranks.Select(x => x.Supplier.Name))), datasets: [{ label: 'Điểm hiệu suất', data: @Html.Raw(JsonSerializer.Serialize(ranks.Select(x => x.Total))), backgroundColor: ['#1769e0','#48a0f5','#82c2f2','#baa5f6','#f0bc6b'], borderRadius: 8, barThickness: 23 }] }, options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw ?? 'Chưa đủ dữ liệu'} điểm` } } }, scales: { x: { beginAtZero: true, max: 100, grid: { color: '#edf2f8' }, ticks: { color: '#74839a' } }, y: { grid: { display: false }, ticks: { color: '#2d3b54' } } } } });
+            new Chart(document.getElementById('deliveryChart'), { type: 'doughnut', data: { labels: ['Đã giao','Giao trễ','Đang xử lý'], datasets: [{ data: [@ViewBag.OnTimeOrders,@ViewBag.LateOrders,@ViewBag.InTransitOrders], backgroundColor: ['#2cb878','#f26b6b','#4c9af0'], borderWidth: 0, hoverOffset: 5 }] }, options: { cutout: '72%', plugins: { legend: { display: false } } } });
+        </script>
+    }
+}

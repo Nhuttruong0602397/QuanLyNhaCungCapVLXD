@@ -1,0 +1,76 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    string Active(string targetController, string? targetAction = null) => controller == targetController && (targetAction == null || action == targetAction) ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#102747" />
+    <title>@ViewData["Title"] · Nhựt Trường VLXD</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" asp-controller="Home" asp-action="Index">
+                <span class="brand-icon">NT</span>
+                <span class="brand-copy"><b>Nhựt Trường</b><small>VẬT LIỆU XÂY DỰNG</small></span>
+            </a>
+            <div class="nav-caption">KHÔNG GIAN LÀM VIỆC</div>
+            <nav class="sidebar-nav">
+                <a class="@Active("Home", "Index")" asp-controller="Home" asp-action="Index"><span class="nav-icon">⌂</span><span>Tổng quan</span></a>
+                <a class="@Active("Management", "Suppliers")" asp-controller="Management" asp-action="Suppliers"><span class="nav-icon">♧</span><span>Nhà cung cấp</span></a>
+                @if (User.IsInRole("Admin")) { <a class="@Active("Management", "MaterialGroups")" asp-controller="Management" asp-action="MaterialGroups"><span class="nav-icon">▦</span><span>Nhóm vật liệu</span></a> }
+                <a class="@Active("Management", "Materials")" asp-controller="Management" asp-action="Materials"><span class="nav-icon">◈</span><span>Vật liệu</span></a>
+                <a class="@Active("Management", "Orders")" asp-controller="Management" asp-action="Orders"><span class="nav-icon">🛒</span><span>Đơn mua hàng</span></a>
+                <a class="@Active("Management", "Deliveries")" asp-controller="Management" asp-action="Deliveries"><span class="nav-icon">⇄</span><span>Giao nhận</span></a>
+                <a class="@Active("Features", "Requests")" asp-controller="Features" asp-action="Requests"><span class="nav-icon">＋</span><span>Yêu cầu mua hàng</span></a>
+                <a class="@Active("Features", "Inspections")" asp-controller="Features" asp-action="Inspections"><span class="nav-icon">✓</span><span>Kiểm tra chất lượng</span></a>
+                <a class="@Active("Features", "Contracts")" asp-controller="Features" asp-action="Contracts"><span class="nav-icon">▤</span><span>Hợp đồng</span></a>
+                <a class="@Active("Features", "Notifications")" asp-controller="Features" asp-action="Notifications"><span class="nav-icon">♢</span><span>Thông báo</span></a>
+                @if (User.IsInRole("Admin"))
+                {
+                    <div class="nav-caption nav-caption-spaced">PHÂN TÍCH</div>
+                    <a class="@Active("Features", "PriceComparison")" asp-controller="Features" asp-action="PriceComparison"><span class="nav-icon">↗</span><span>So sánh giá</span></a>
+                    <a class="@Active("Features", "Criteria")" asp-controller="Features" asp-action="Criteria"><span class="nav-icon">⚙</span><span>Tiêu chí đánh giá</span></a>
+                    <a class="@Active("Management", "Evaluations")" asp-controller="Management" asp-action="Evaluations"><span class="nav-icon">☆</span><span>Đánh giá nhà cung cấp</span></a>
+                    <a class="@Active("Management", "Reports")" asp-controller="Management" asp-action="Reports"><span class="nav-icon">▥</span><span>Thống kê & báo cáo</span></a>
+                    <div class="nav-caption nav-caption-spaced">QUẢN TRỊ</div>
+                    <a class="@Active("Account", "Users")" asp-controller="Account" asp-action="Users"><span class="nav-icon">♙</span><span>Tài khoản</span></a>
+                }
+            </nav>
+            <div class="sidebar-bottom">
+                <div class="sidebar-note"><span class="online-dot"></span><span>Hệ thống đang hoạt động<small>Kết nối SQL Server</small></span></div>
+                <form asp-controller="Account" asp-action="Logout" method="post"><button class="sidebar-logout" type="submit"><span class="nav-icon">↪</span><span>Đăng xuất</span></button></form>
+                <div class="sidebar-foot">© 2026 Nhựt Trường VLXD</div>
+            </div>
+        </aside>
+        <section class="main-area">
+            <header class="topbar">
+                <div class="topbar-heading"><div class="eyebrow">NHỰT TRƯỜNG <span>·</span> QUẢN TRỊ MUA HÀNG</div><h1>@ViewData["Title"]</h1></div>
+                <div class="topbar-right">@await Component.InvokeAsync("NotificationBell")<div class="today-chip"><span>◷</span> @DateTime.Today.ToString("dd/MM/yyyy")</div><div class="user-pill"><span class="avatar">@(User.Identity.Name?[0].ToString().ToUpper())</span><span class="user-copy">@(User.FindFirst("DisplayName")?.Value ?? User.Identity.Name)<small>@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</small></span><span class="user-chevron">⌄</span></div></div>
+            </header>
+            <main class="page-content">
+                @if (TempData["Error"] is string err) { <div class="alert alert-danger app-alert">@err</div> }
+                @if (TempData["Success"] is string ok) { <div class="alert alert-success app-alert">@ok</div> }
+                @RenderBody()
+            </main>
+        </section>
+    </div>
+}
+else
+{
+    <main>@RenderBody()</main>
+}
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
