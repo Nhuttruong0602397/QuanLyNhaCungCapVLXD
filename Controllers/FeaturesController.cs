@@ -15,17 +15,68 @@ public class FeaturesController(AppDbContext db, IWebHostEnvironment env) : Cont
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> PriceComparison(int? materialId, DateTime? from, DateTime? to, int? supplierId)
     {
-        ViewBag.Materials = await db.Materials.OrderBy(x => x.Group).ThenBy(x => x.Name).ToListAsync();
+        var materials = await db.Materials.OrderBy(x => x.Group).ThenBy(x => x.Name).ToListAsync();
+        ViewBag.Materials = materials;
+        if (!materialId.HasValue)
+        {
+            var materialIdsWithPrices = await db.PurchaseOrders
+                .Where(x => x.Status != "Đã hủy" && x.UnitPrice > 0)
+                .Select(x => x.MaterialId)
+                .Union(db.PurchaseOrderLines
+                    .Where(x => x.PurchaseOrder!.Status != "Đã hủy" && x.UnitPrice > 0)
+                    .Select(x => x.MaterialId))
+                .ToListAsync();
+            materialId = materials.FirstOrDefault(x => x.Unit == "bao" && materialIdsWithPrices.Contains(x.Id))?.Id
+                ?? materials.FirstOrDefault(x => materialIdsWithPrices.Contains(x.Id))?.Id;
+        }
         ViewBag.Groups = await db.MaterialGroups.OrderBy(x => x.Name).Select(x => x.Name).ToListAsync();
         ViewBag.Suppliers = await db.Suppliers.OrderBy(x => x.Name).ToListAsync();
         ViewBag.MaterialId = materialId; ViewBag.From = from?.ToString("yyyy-MM-dd"); ViewBag.To = to?.ToString("yyyy-MM-dd"); ViewBag.SupplierId = supplierId;
         if (!materialId.HasValue) return View(new List<PricePoint>());
         var material = await db.Materials.FindAsync(materialId.Value); if (material == null) return NotFound(); ViewBag.Material = material;
-        var orders = await db.PurchaseOrders.Include(x => x.Supplier).Where(x => x.MaterialId == materialId && x.OrderDate >= (from ?? DateTime.MinValue) && x.OrderDate <= (to ?? DateTime.MaxValue) && (!supplierId.HasValue || x.SupplierId == supplierId)).Select(x => new PricePoint(x.OrderDate, x.Supplier!.Name, x.Code, x.UnitPrice, material.Unit)).ToListAsync();
-        var lines = await db.PurchaseOrderLines.Include(x => x.PurchaseOrder).ThenInclude(x => x!.Supplier).Where(x => x.MaterialId == materialId && x.PurchaseOrder!.OrderDate >= (from ?? DateTime.MinValue) && x.PurchaseOrder.OrderDate <= (to ?? DateTime.MaxValue) && (!supplierId.HasValue || x.PurchaseOrder.SupplierId == supplierId)).Select(x => new PricePoint(x.PurchaseOrder!.OrderDate, x.PurchaseOrder.Supplier!.Name, x.PurchaseOrder.Code, x.UnitPrice, material.Unit)).ToListAsync();
-        var rows = orders.Concat(lines).OrderBy(x => x.Date).ToList(); ViewBag.Low = rows.Count > 0 ? rows.Min(x => x.Price) : 0; ViewBag.High = rows.Count > 0 ? rows.Max(x => x.Price) : 0; ViewBag.Average = rows.Count > 0 ? rows.Average(x => x.Price) : 0; return View(rows);
+        var rows = await GetPriceHistory(material, from, to, supplierId);
+        ViewBag.Low = rows.Count > 0 ? rows.Min(x => x.Price) : 0;
+        ViewBag.High = rows.Count > 0 ? rows.Max(x => x.Price) : 0;
+        ViewBag.Average = rows.Count > 0 ? rows.Average(x => x.Price) : 0;
+        return View(rows);
     }
-    [Authorize(Roles = "Admin")] public async Task<IActionResult> PriceExport(int materialId, DateTime? from, DateTime? to) { var m = await db.Materials.FindAsync(materialId); if (m == null) return NotFound(); var o = await db.PurchaseOrders.Include(x => x.Supplier).Where(x => x.MaterialId == materialId && x.OrderDate >= (from ?? DateTime.MinValue) && x.OrderDate <= (to ?? DateTime.MaxValue)).OrderBy(x => x.OrderDate).ToListAsync(); var csv = "Ngay,Ma don,Nha cung cap,Vat lieu,Don vi,Don gia\r\n" + string.Join("\r\n", o.Select(x => $"{x.OrderDate:yyyy-MM-dd},{x.Code},\"{x.Supplier!.Name}\",\"{m.Name}\",{m.Unit},{x.UnitPrice}")); return File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv; charset=utf-8", "so-sanh-gia.csv"); }
+
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> PriceExport(int materialId, DateTime? from, DateTime? to, int? supplierId)
+    {
+        var material = await db.Materials.FindAsync(materialId);
+        if (material == null) return NotFound();
+        var rows = await GetPriceHistory(material, from, to, supplierId);
+        static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        var csv = "Ngày,Mã đơn,Nhà cung cấp,Vật liệu,Đơn vị,Đơn giá\r\n" + string.Join("\r\n",
+            rows.Select(x => $"{x.Date:yyyy-MM-dd},{Csv(x.OrderCode)},{Csv(x.Supplier)},{Csv(material.Name)},{Csv(x.Unit)},{x.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
+        var encoding = System.Text.Encoding.UTF8;
+        return File(encoding.GetPreamble().Concat(encoding.GetBytes(csv)).ToArray(),
+            "text/csv; charset=utf-8", "so-sanh-gia.csv");
+    }
+
+    private async Task<List<PricePoint>> GetPriceHistory(Material material, DateTime? from, DateTime? to, int? supplierId)
+    {
+        var orders = db.PurchaseOrders.Where(x => x.Status != "Đã hủy");
+        if (from.HasValue) orders = orders.Where(x => x.OrderDate >= from.Value.Date);
+        if (to.HasValue && to.Value.Date < DateTime.MaxValue.Date)
+        {
+            var end = to.Value.Date.AddDays(1);
+            orders = orders.Where(x => x.OrderDate < end);
+        }
+        if (supplierId.HasValue) orders = orders.Where(x => x.SupplierId == supplierId.Value);
+
+        var primaryPrices = await orders.Where(x => x.MaterialId == material.Id && x.UnitPrice > 0)
+            .Select(x => new PricePoint(x.OrderDate, x.Supplier!.Name, x.Code, x.UnitPrice, material.Unit))
+            .ToListAsync();
+        var additionalPrices = await (
+            from line in db.PurchaseOrderLines
+            join order in orders on line.PurchaseOrderId equals order.Id
+            where line.MaterialId == material.Id && line.UnitPrice > 0
+            select new PricePoint(order.OrderDate, order.Supplier!.Name, order.Code, line.UnitPrice, material.Unit))
+            .ToListAsync();
+        return primaryPrices.Concat(additionalPrices).OrderBy(x => x.Date).ToList();
+    }
 
     public async Task<IActionResult> Inspections(string? q, int page = 1)
     {

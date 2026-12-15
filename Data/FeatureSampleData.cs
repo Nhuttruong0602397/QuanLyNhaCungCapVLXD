@@ -39,6 +39,22 @@ public static class FeatureSampleData
                 OccurredAt = DateTime.Now.AddDays(-2) });
         }
 
+        var sampleSuppliers = new[]
+        {
+            new Supplier { Code = "NCC-DEMO-004", Name = "VLXD An Phú (mẫu)", Address = "TP. Hồ Chí Minh",
+                Contact = "Nguyễn Minh An", Email = "anphu@example.local" },
+            new Supplier { Code = "NCC-DEMO-005", Name = "Vật liệu Tân Thành (mẫu)", Address = "Đồng Nai",
+                Contact = "Trần Hoài Nam", Email = "tanthanh@example.local" },
+            new Supplier { Code = "NCC-DEMO-006", Name = "VLXD Bình Minh (mẫu)", Address = "Bình Dương",
+                Contact = "Lê Thu Bình", Email = "binhminh@example.local" }
+        };
+        foreach (var supplier in sampleSuppliers)
+        {
+            if (!await db.Suppliers.AnyAsync(x => x.Code == supplier.Code))
+                db.Suppliers.Add(supplier);
+        }
+        await db.SaveChangesAsync();
+
         var suppliers = await db.Suppliers.Where(x => x.Active).OrderBy(x => x.Id).ToListAsync();
         var materials = await db.Materials.OrderBy(x => x.Id).ToListAsync();
         if (suppliers.Count == 0 || materials.Count == 0) return;
@@ -70,8 +86,10 @@ public static class FeatureSampleData
             var providers = material.Unit.Contains("kg", StringComparison.OrdinalIgnoreCase)
                 ? suppliers.Take(Math.Min(2, suppliers.Count)).ToList()
                 : suppliers.Count > 1 ? new List<Supplier> { suppliers[0], suppliers[^1] } : suppliers;
+            // Keep the steel demo history to the two current-month offers.
+            var firstMonthOffset = material.Name == "Thép xây dựng D16" ? 0 : 2;
             for (var si = 0; si < providers.Count; si++)
-            for (var monthOffset = 2; monthOffset >= 0; monthOffset--)
+            for (var monthOffset = firstMonthOffset; monthOffset >= 0; monthOffset--)
             {
                 var month = DateTime.Today.AddMonths(-monthOffset);
                 var date = new DateTime(month.Year, month.Month, 10);
@@ -119,6 +137,56 @@ public static class FeatureSampleData
                 InspectedAt = order.DeliveredDate!.Value.Date.AddDays(Math.Min(i, 1)) });
         }
         await db.SaveChangesAsync();
+
+        var inspector = staff.FirstOrDefault(x => x.IsActive);
+        if (inspector != null && cement.ReferencePrice > 0)
+        {
+            var scenarios = new[]
+            {
+                (PriceFactor: .96m, Received: 100m, Rejected: 0m, LateDays: 0, Service: 95),
+                (PriceFactor: 1.00m, Received: 95m, Rejected: 5m, LateDays: 2, Service: 82),
+                (PriceFactor: 1.04m, Received: 90m, Rejected: 10m, LateDays: 1, Service: 74)
+            };
+            var comparisonSuppliers = suppliers.Take(scenarios.Length).ToList();
+            for (var i = 0; i < comparisonSuppliers.Count; i++)
+            {
+                var code = $"DEMO-CRITERIA-{i + 1:000}";
+                if (await db.PurchaseOrders.AnyAsync(x => x.Code == code)) continue;
+
+                var scenario = scenarios[i];
+                var expectedDate = DateTime.Today.AddDays(-5);
+                var order = new PurchaseOrder
+                {
+                    Code = code,
+                    SupplierId = comparisonSuppliers[i].Id,
+                    MaterialId = cement.Id,
+                    Quantity = 100,
+                    ReceivedQuantity = scenario.Received,
+                    UnitPrice = Math.Max(.01m, Math.Round(cement.ReferencePrice * scenario.PriceFactor, 2)),
+                    OrderDate = expectedDate.AddDays(-4),
+                    ExpectedDate = expectedDate,
+                    DeliveredDate = expectedDate.AddDays(scenario.LateDays),
+                    Status = scenario.LateDays == 0 ? "Đã giao" : "Giao trễ",
+                    Quality = scenario.Rejected == 0 ? "Đạt yêu cầu" : "Không đạt",
+                    Note = "DỮ LIỆU MẪU: so sánh giá và đánh giá kết quả giao hàng."
+                };
+                db.QualityInspections.Add(new QualityInspection
+                {
+                    Code = $"KTCL-TC-DEMO-{i + 1:000}",
+                    PurchaseOrder = order,
+                    MaterialId = cement.Id,
+                    QuantityReceived = scenario.Received,
+                    AcceptedQuantity = scenario.Received - scenario.Rejected,
+                    RejectedQuantity = scenario.Rejected,
+                    Outcome = scenario.Rejected == 0 ? "Đạt" : "Đạt một phần",
+                    DefectDescription = scenario.Rejected == 0 ? "Mẫu: vật liệu đạt quy cách." : "Mẫu: một phần vật liệu sai quy cách.",
+                    ServiceRating = scenario.Service,
+                    InspectorId = inspector.Id,
+                    InspectedAt = order.DeliveredDate.Value
+                });
+            }
+            await db.SaveChangesAsync();
+        }
 
         for (var i = 0; i < 4; i++)
         {

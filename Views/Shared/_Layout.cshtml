@@ -1,7 +1,16 @@
 @{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
-    string Active(string targetController, string? targetAction = null) => controller == targetController && (targetAction == null || action == targetAction) ? "active" : "";
+    bool At(string targetController, params string[] actions) => controller == targetController && actions.Contains(action);
+    string Active(string targetController, params string[] actions) => At(targetController, actions) ? "active" : "";
+    var isAdmin = User.IsInRole("Admin");
+    var trackingOpen = At("Management", "Deliveries") || At("Features", "Inspections", "InspectionDetails", "InspectionCreate", "InspectionEdit", "Notifications");
+    var purchasesOpen = At("Management", "Orders", "OrderCreate", "OrderEdit", "OrderFromRequest")
+        || At("Features", "Requests", "RequestCreate", "Contracts", "ContractCreate", "ContractDetails", "ContractEdit");
+    var catalogOpen = At("Management", "Suppliers", "SupplierDetails", "SupplierCreate", "SupplierEdit",
+        "Materials", "MaterialCreate", "MaterialEdit", "MaterialGroups", "MaterialGroupEdit");
+    var reportsOpen = At("Management", "Evaluations", "Reports")
+        || At("Features", "PriceComparison", "Criteria", "EvaluationHistory");
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -22,34 +31,69 @@
                 <span class="brand-icon">NT</span>
                 <span class="brand-copy"><b>Nhựt Trường</b><small>VẬT LIỆU XÂY DỰNG</small></span>
             </a>
-            <div class="nav-caption">KHÔNG GIAN LÀM VIỆC</div>
-            <nav class="sidebar-nav">
-                <a class="@Active("Home", "Index")" asp-controller="Home" asp-action="Index"><span class="nav-icon">⌂</span><span>Tổng quan</span></a>
-                <a class="@Active("Management", "Suppliers")" asp-controller="Management" asp-action="Suppliers"><span class="nav-icon">♧</span><span>Nhà cung cấp</span></a>
-                @if (User.IsInRole("Admin")) { <a class="@Active("Management", "MaterialGroups")" asp-controller="Management" asp-action="MaterialGroups"><span class="nav-icon">▦</span><span>Nhóm vật liệu</span></a> }
-                <a class="@Active("Management", "Materials")" asp-controller="Management" asp-action="Materials"><span class="nav-icon">◈</span><span>Vật liệu</span></a>
-                <a class="@Active("Management", "Orders")" asp-controller="Management" asp-action="Orders"><span class="nav-icon">🛒</span><span>Đơn mua hàng</span></a>
-                <a class="@Active("Management", "Deliveries")" asp-controller="Management" asp-action="Deliveries"><span class="nav-icon">⇄</span><span>Giao nhận</span></a>
-                <a class="@Active("Features", "Requests")" asp-controller="Features" asp-action="Requests"><span class="nav-icon">＋</span><span>Yêu cầu mua hàng</span></a>
-                <a class="@Active("Features", "Inspections")" asp-controller="Features" asp-action="Inspections"><span class="nav-icon">✓</span><span>Kiểm tra chất lượng</span></a>
-                <a class="@Active("Features", "Contracts")" asp-controller="Features" asp-action="Contracts"><span class="nav-icon">▤</span><span>Hợp đồng</span></a>
-                <a class="@Active("Features", "Notifications")" asp-controller="Features" asp-action="Notifications"><span class="nav-icon">♢</span><span>Thông báo</span></a>
-                @if (User.IsInRole("Admin"))
+            <nav class="sidebar-nav grouped-nav" aria-label="Điều hướng chính">
+                <a class="@Active("Home", "Index")" asp-controller="Home" asp-action="Index">
+                    <span class="nav-icon" aria-hidden="true">⌂</span><span>Tổng quan</span>
+                </a>
+
+                <details class="nav-group" open="@trackingOpen">
+                    <summary>Theo dõi giao nhận</summary>
+                    <div class="nav-group-links">
+                        <a class="@Active("Management", "Deliveries")" asp-controller="Management" asp-action="Deliveries">Giao nhận</a>
+                        <a class="@Active("Features", "Inspections", "InspectionDetails", "InspectionCreate", "InspectionEdit")" asp-controller="Features" asp-action="Inspections">Kiểm tra chất lượng</a>
+                        <a class="@Active("Features", "Notifications")" asp-controller="Features" asp-action="Notifications">Thông báo</a>
+                    </div>
+                </details>
+
+                <details class="nav-group" open="@purchasesOpen">
+                    <summary>Giao dịch</summary>
+                    <div class="nav-group-links">
+                        <a class="@Active("Management", "Orders", "OrderCreate", "OrderEdit", "OrderFromRequest")" asp-controller="Management" asp-action="Orders">Đơn mua hàng</a>
+                        <a class="@Active("Features", "Requests", "RequestCreate")" asp-controller="Features" asp-action="Requests">Yêu cầu mua hàng</a>
+                        <a class="@Active("Features", "Contracts", "ContractCreate", "ContractDetails", "ContractEdit")" asp-controller="Features" asp-action="Contracts">Hợp đồng</a>
+                    </div>
+                </details>
+
+                <details class="nav-group" open="@catalogOpen">
+                    <summary>Danh mục</summary>
+                    <div class="nav-group-links">
+                        <a class="@Active("Management", "Suppliers", "SupplierDetails", "SupplierCreate", "SupplierEdit")" asp-controller="Management" asp-action="Suppliers">Nhà cung cấp</a>
+                        @if (isAdmin)
+                        {
+                            <a class="@Active("Management", "MaterialGroups", "MaterialGroupEdit")" asp-controller="Management" asp-action="MaterialGroups">Nhóm vật liệu</a>
+                        }
+                        <a class="@Active("Management", "Materials", "MaterialCreate", "MaterialEdit")" asp-controller="Management" asp-action="Materials">Vật liệu</a>
+                    </div>
+                </details>
+
+                @if (isAdmin)
                 {
-                    <div class="nav-caption nav-caption-spaced">PHÂN TÍCH</div>
-                    <a class="@Active("Features", "PriceComparison")" asp-controller="Features" asp-action="PriceComparison"><span class="nav-icon">↗</span><span>So sánh giá</span></a>
-                    <a class="@Active("Features", "Criteria")" asp-controller="Features" asp-action="Criteria"><span class="nav-icon">⚙</span><span>Tiêu chí đánh giá</span></a>
-                    <a class="@Active("Management", "Evaluations")" asp-controller="Management" asp-action="Evaluations"><span class="nav-icon">☆</span><span>Đánh giá nhà cung cấp</span></a>
-                    <a class="@Active("Management", "Reports")" asp-controller="Management" asp-action="Reports"><span class="nav-icon">▥</span><span>Thống kê & báo cáo</span></a>
-                    <div class="nav-caption nav-caption-spaced">QUẢN TRỊ</div>
-                    <a class="@Active("Account", "Users")" asp-controller="Account" asp-action="Users"><span class="nav-icon">♙</span><span>Tài khoản</span></a>
+                    <details class="nav-group" open="@reportsOpen">
+                        <summary>Báo cáo và đánh giá</summary>
+                        <div class="nav-group-links">
+                            <a class="@Active("Management", "Reports")" asp-controller="Management" asp-action="Reports">Thống kê &amp; báo cáo</a>
+                            <a class="@Active("Features", "PriceComparison")" asp-controller="Features" asp-action="PriceComparison">So sánh giá</a>
+                            <a class="@Active("Management", "Evaluations")" asp-controller="Management" asp-action="Evaluations">Đánh giá nhà cung cấp</a>
+                            <a class="@Active("Features", "Criteria")" asp-controller="Features" asp-action="Criteria">Tiêu chí đánh giá</a>
+                            <a class="@Active("Features", "EvaluationHistory")" asp-controller="Features" asp-action="EvaluationHistory">Lịch sử đánh giá</a>
+                        </div>
+                    </details>
                 }
+
+                <details class="nav-group" open="@(controller == "Account")">
+                    <summary>Tài khoản và nhật ký</summary>
+                    <div class="nav-group-links">
+                        @if (isAdmin)
+                        {
+                            <a class="@Active("Account", "Users")" asp-controller="Account" asp-action="Users">Quản lý tài khoản</a>
+                            <a class="@Active("Account", "UserHistory")" asp-controller="Account" asp-action="UserHistory" asp-route-id="">Nhật ký tài khoản</a>
+                        }
+                        <form asp-controller="Account" asp-action="Logout" method="post">
+                            <button type="submit">Đăng xuất</button>
+                        </form>
+                    </div>
+                </details>
             </nav>
-            <div class="sidebar-bottom">
-                <div class="sidebar-note"><span class="online-dot"></span><span>Hệ thống đang hoạt động<small>Kết nối SQL Server</small></span></div>
-                <form asp-controller="Account" asp-action="Logout" method="post"><button class="sidebar-logout" type="submit"><span class="nav-icon">↪</span><span>Đăng xuất</span></button></form>
-                <div class="sidebar-foot">© 2026 Nhựt Trường VLXD</div>
-            </div>
         </aside>
         <section class="main-area">
             <header class="topbar">

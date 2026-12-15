@@ -72,11 +72,28 @@ public class AccountController(AppDbContext db, IPasswordHasher<AppUser> hasher)
     }
 
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> UserHistory(int id, int page = 1)
+    public async Task<IActionResult> UserHistory(int? id, int page = 1)
     {
-        var user = await db.Users.FindAsync(id); if (user == null) return NotFound(); const int pageSize = 20;
-        var query = db.UserActivityLogs.Where(x => x.SubjectUserId == id).OrderByDescending(x => x.OccurredAt); var total = await query.CountAsync();
-        ViewBag.User = user; return View(new PagedResult<UserActivityLog> { Items = await query.Skip((Math.Max(1, page) - 1) * pageSize).Take(pageSize).ToListAsync(), Page = Math.Max(1, page), PageSize = pageSize, TotalItems = total });
+        const int pageSize = 20;
+        var query = db.UserActivityLogs.AsNoTracking().Include(log => log.SubjectUser).AsQueryable();
+        if (id.HasValue)
+        {
+            var user = await db.Users.FindAsync(id.Value);
+            if (user == null) return NotFound();
+            ViewBag.User = user;
+            query = query.Where(log => log.SubjectUserId == id.Value);
+        }
+
+        page = Math.Max(1, page);
+        var total = await query.CountAsync();
+        return View(new PagedResult<UserActivityLog>
+        {
+            Items = await query.OrderByDescending(log => log.OccurredAt).ThenByDescending(log => log.Id)
+                .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(),
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = total
+        });
     }
 
     [HttpGet] public IActionResult Login(string? returnUrl = null) { ViewBag.ReturnUrl = returnUrl; return View(); }
