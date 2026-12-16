@@ -1,0 +1,51 @@
+﻿@model ValueTuple<int, string, bool>
+@{
+    var (id, kind, canTransfer) = Model;
+    var employees = (List<AppUser>)ViewBag.Employees;
+    var history = (List<WorkHandover>)ViewBag.HandoverHistory;
+}
+<section class="panel">
+    <h3 class="h6">Bàn giao công việc</h3>
+    @if (canTransfer && employees.Count > 0)
+    {
+        <form asp-action="Transfer" method="post" class="row g-2 align-items-end mb-3">
+            <input type="hidden" name="id" value="@id"/>
+            <input type="hidden" name="kind" value="@kind"/>
+            <div class="col-md-4">
+                <label for="recipient" class="form-label">Người nhận</label>
+                <select id="recipient" name="recipientId" class="form-select" required>
+                    <option value="">Chọn nhân viên</option>
+                    @foreach (var employee in employees) { <option value="@employee.Id">@employee.DisplayName</option> }
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label for="reason" class="form-label">Lý do bàn giao</label>
+                <input id="reason" name="reason" maxlength="500" class="form-control" required/>
+            </div>
+            <div class="col-md-2"><button class="btn btn-outline-info">Bàn giao</button></div>
+        </form>
+    }
+    else if (canTransfer)
+    {
+        <p class="muted">Chưa có nhân viên khác đang hoạt động để nhận việc.</p>
+    }
+    @if (history.Count == 0)
+    {
+        <p class="muted mb-0">Chưa có lịch sử bàn giao.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table">
+                <thead><tr><th>Người bàn giao</th><th>Người nhận</th><th>Lý do</th><th>Thời điểm</th></tr></thead>
+                <tbody>
+                    @foreach (var item in history)
+                    {
+                        <tr><td>@item.FromEmployee?.DisplayName</td><td>@item.ToEmployee?.DisplayName</td>
+                            <td class="text-break">@item.Reason</td><td>@item.TransferredAt.ToString("dd/MM/yyyy HH:mm")</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

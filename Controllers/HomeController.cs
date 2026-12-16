@@ -37,6 +37,12 @@ public class HomeController(AppDbContext db) : Controller {
             .OrderBy(material => material.Group).ThenBy(material => material.Name).ToListAsync();
         ViewBag.SupplierNames = section == "materials" ? new List<string>() : await db.Suppliers
             .Where(supplier => supplier.Active).OrderBy(supplier => supplier.Name).Select(supplier => supplier.Name).ToListAsync();
+        if (section != "suppliers")
+        {
+            var guestId = int.Parse(User.FindFirst("UserId")!.Value);
+            ViewBag.SavedMaterialIds = (await db.SavedMaterials.Where(item => item.GuestId == guestId)
+                .Select(item => item.MaterialId).ToListAsync()).ToHashSet();
+        }
         return View("GuestCatalog", materials);
     }
 

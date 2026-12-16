@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using System.Globalization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuanLyNhaCungCapVLXD.Data;
@@ -24,6 +25,14 @@ public class OperationsController(AppDbContext db) : Controller
         var batches = await db.DeliveryBatches.AsNoTracking().Where(x => x.PurchaseOrderId == id)
             .Include(x => x.Lots).ThenInclude(x => x.Material)
             .OrderByDescending(x => x.ReceivedDate).ThenByDescending(x => x.Id).ToListAsync();
+        if (User.IsInRole("Nhân viên"))
+        {
+            var employeeId = int.Parse(User.FindFirst("UserId")!.Value);
+            var assignedIds = batches.SelectMany(batch => batch.Lots).Where(lot => lot.AssignedEmployeeId.HasValue)
+                .Select(lot => lot.AssignedEmployeeId!.Value).Distinct().ToList();
+            ViewBag.OtherAssigneeIds = (await db.ActiveEmployees.Where(employee => employee.Id != employeeId
+                    && assignedIds.Contains(employee.Id)).Select(employee => employee.Id).ToListAsync()).ToHashSet();
+        }
         var invoices = await db.PurchaseInvoices.AsNoTracking().Where(x => x.PurchaseOrderId == id)
             .Include(x => x.Lines).OrderByDescending(x => x.IssuedDate).ThenByDescending(x => x.Id).ToListAsync();
         var inspections = await db.QualityInspections.AsNoTracking().Where(x => x.PurchaseOrderId == id)
@@ -161,21 +170,24 @@ public class OperationsController(AppDbContext db) : Controller
         var lot = await db.DeliveryLots.AsNoTracking().Include(x => x.Material).Include(x => x.DeliveryBatch)
             .SingleOrDefaultAsync(x => x.Id == id);
         if (lot == null) return NotFound();
+        if (User.IsInRole("Nhân viên") && !await db.CanHandleAsync(lot.AssignedEmployeeId, int.Parse(User.FindFirst("UserId")!.Value)))
+            return Forbid();
         var inspected = await db.QualityInspections.Where(x => x.DeliveryLotId == id).SumAsync(x => x.QuantityReceived);
         return View(new LotInspectionView(lot, Math.Max(0, lot.Quantity - inspected)));
     }
 
     [HttpPost]
-    public async Task<IActionResult> InspectLot(int id, decimal? inspectedQuantity, decimal? acceptedQuantity,
+    public async Task<IActionResult> InspectLot(int id, string? inspectedQuantity, string? acceptedQuantity,
         int? serviceRating, string? defects)
     {
         var lot = await db.DeliveryLots.AsNoTracking().Include(x => x.DeliveryBatch).SingleOrDefaultAsync(x => x.Id == id);
         if (lot == null) return NotFound();
         defects = defects?.Trim() ?? "";
-        if (!ModelState.IsValid || !IsQuantity(inspectedQuantity) || !acceptedQuantity.HasValue || acceptedQuantity < 0
-            || acceptedQuantity > inspectedQuantity || Math.Round(acceptedQuantity.Value, 2) != acceptedQuantity
-            || serviceRating is < 0 or > 100 || defects.Length > 1000
-            || (acceptedQuantity < inspectedQuantity && defects.Length == 0))
+        if (!ModelState.IsValid
+            || !decimal.TryParse(inspectedQuantity, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var inspected)
+            || !decimal.TryParse(acceptedQuantity, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var accepted)
+            || !IsQuantity(inspected) || accepted < 0 || accepted > inspected || Math.Round(accepted, 2) != accepted
+            || serviceRating is < 0 or > 100 || defects.Length > 1000 || (accepted < inspected && defects.Length == 0))
         {
             TempData["Error"] = "Hãy kiểm tra số lượng, điểm dịch vụ và mô tả lỗi nếu có vật liệu không đạt.";
             return RedirectToAction(nameof(InspectLot), new { id });
@@ -185,21 +197,26 @@ public class OperationsController(AppDbContext db) : Controller
         await using var transaction = await db.Database.BeginTransactionAsync();
         var order = await db.LockOrderAsync(orderId);
         if (order == null) return NotFound();
+        if (!int.TryParse(User.FindFirst("UserId")?.Value, out var inspectorId)) return Challenge();
+        if (User.IsInRole("Nhân viên"))
+        {
+            var assignedEmployeeId = await db.DeliveryLots.Where(item => item.Id == id).Select(item => item.AssignedEmployeeId).SingleAsync();
+            if (!await db.CanHandleAsync(assignedEmployeeId, inspectorId)) return Forbid();
+        }
         var existing = await db.QualityInspections.Where(x => x.DeliveryLotId == id).SumAsync(x => x.QuantityReceived);
-        if (order.Status == "Đã hủy" || existing + inspectedQuantity!.Value > lot.Quantity)
+        if (order.Status == "Đã hủy" || existing + inspected > lot.Quantity)
         {
             TempData["Error"] = "Số lượng kiểm tra vượt phần còn lại của lô hoặc đơn đã hủy.";
             return RedirectToAction(nameof(InspectLot), new { id });
         }
-        if (!int.TryParse(User.FindFirst("UserId")?.Value, out var inspectorId)) return Challenge();
 
-        var rejected = inspectedQuantity.Value - acceptedQuantity.Value;
+        var rejected = inspected - accepted;
         var inspection = new QualityInspection
         {
             Code = "KTCL" + Guid.NewGuid().ToString("N")[..20], PurchaseOrderId = orderId, PurchaseOrderLineId = lot.PurchaseOrderLineId,
-            DeliveryLotId = id, MaterialId = lot.MaterialId, QuantityReceived = inspectedQuantity.Value,
-            AcceptedQuantity = acceptedQuantity.Value, RejectedQuantity = rejected,
-            Outcome = rejected == 0 ? "Đạt" : acceptedQuantity == 0 ? "Không đạt" : "Đạt một phần",
+            DeliveryLotId = id, MaterialId = lot.MaterialId, QuantityReceived = inspected,
+            AcceptedQuantity = accepted, RejectedQuantity = rejected,
+            Outcome = rejected == 0 ? "Đạt" : accepted == 0 ? "Không đạt" : "Đạt một phần",
             InspectorId = inspectorId, DefectDescription = defects, ServiceRating = serviceRating, InspectedAt = DateTime.Now
         };
         var alreadyFailed = await db.QualityInspections.AnyAsync(x => x.PurchaseOrderId == orderId && x.RejectedQuantity > 0);

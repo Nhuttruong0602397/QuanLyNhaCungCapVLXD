@@ -1,0 +1,35 @@
+﻿@using QuanLyNhaCungCapVLXD.Controllers
+@model WorkQueue
+@{
+    ViewData["Title"] = "Việc cần xử lý";
+    var queues = new[]
+    {
+        (Title: "Tư vấn chờ phản hồi", Items: Model.Consultations, Controller: "Work", Action: "Consultation"),
+        (Title: "Đơn mua đến hạn trong 3 ngày tới", Items: Model.Orders, Controller: "Operations", Action: "OrderTracking"),
+        (Title: "Lô còn chờ kiểm tra", Items: Model.Lots, Controller: "Work", Action: "Lot")
+    };
+}
+<div class="content-title"><h2>Việc cần xử lý</h2></div>
+<div class="row g-3">
+    @foreach (var queue in queues)
+    {
+        <section class="col-lg-4">
+            <div class="panel h-100">
+                <div class="panel-heading"><h2>@queue.Title</h2><span class="muted">@queue.Items.Count việc</span></div>
+                <ul class="list-unstyled mb-0">
+                    @foreach (var item in queue.Items)
+                    {
+                        <li class="border-top py-2">
+                            <a class="code text-break" asp-controller="@queue.Controller" asp-action="@queue.Action" asp-route-id="@item.Id">@item.Title</a>
+                            <div class="muted">@item.Description · @item.Date.ToString("dd/MM/yyyy")</div>
+                        </li>
+                    }
+                </ul>
+                @if (queue.Items.Count == 0)
+                {
+                    <p class="muted mb-0">Hiện chưa có việc trong mục này.</p>
+                }
+            </div>
+        </section>
+    }
+</div>

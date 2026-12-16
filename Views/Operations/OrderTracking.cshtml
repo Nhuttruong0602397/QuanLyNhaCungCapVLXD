@@ -1,4 +1,4 @@
-﻿@using System.Globalization
+@using System.Globalization
 @model OrderTrackingView
 @{
     ViewData["Title"] = "Theo dõi đơn mua";
@@ -150,7 +150,22 @@
                                     }
                                     @if (!cancelled && inspections.Sum(x => x.QuantityReceived) < lot.Quantity)
                                     {
-                                        <a class="btn btn-sm btn-outline-primary" asp-action="InspectLot" asp-route-id="@lot.Id">Kiểm tra lô</a>
+                                        @if (User.IsInRole("Nhân viên"))
+                                        {
+                                            var otherAssignees = ViewBag.OtherAssigneeIds as HashSet<int>;
+                                            if (lot.AssignedEmployeeId is int assigneeId && otherAssignees?.Contains(assigneeId) == true)
+                                            {
+                                                <span class="muted">Đã giao cho nhân viên khác</span>
+                                            }
+                                            else
+                                            {
+                                                <a class="btn btn-sm btn-outline-primary" asp-controller="Work" asp-action="Lot" asp-route-id="@lot.Id">Xử lý lô</a>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <a class="btn btn-sm btn-outline-primary" asp-action="InspectLot" asp-route-id="@lot.Id">Kiểm tra lô</a>
+                                        }
                                     }
                                 </td>
                             </tr>

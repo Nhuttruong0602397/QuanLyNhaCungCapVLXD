@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 
 namespace QuanLyNhaCungCapVLXD.Models;
@@ -28,6 +28,8 @@ public class DeliveryBatch
 public class DeliveryLot
 {
     public int Id { get; set; }
+    public int? AssignedEmployeeId { get; set; }
+    public AppUser? AssignedEmployee { get; set; }
     public int DeliveryBatchId { get; set; }
     public DeliveryBatch? DeliveryBatch { get; set; }
     public int? PurchaseOrderLineId { get; set; }

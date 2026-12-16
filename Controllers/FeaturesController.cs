@@ -400,7 +400,20 @@ public class FeaturesController(AppDbContext db, IWebHostEnvironment env) : Cont
         }
     }
 
-    public async Task<IActionResult> Notifications(){await RefreshNotifications();var uid=UserId;await SupplierDocumentReminders.RefreshAsync(db,uid);return View(await db.VisibleNotifications(uid, User.IsInRole("Admin")).OrderByDescending(x=>x.CreatedAt).Take(200).ToListAsync());}
+    [HttpGet, Authorize(Roles = "Nhân viên"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> UnreadNotificationCount() =>
+        Json(await db.VisibleNotifications(UserId, isAdmin: false).CountAsync(item => item.ReadAt == null));
+
+    public async Task<IActionResult> Notifications()
+    {
+        var userId = UserId;
+        await RefreshNotifications();
+        await SupplierDocumentReminders.RefreshAsync(db, userId);
+        if (User.IsInRole("Nhân viên")) await ConsultationNotifications.RefreshAsync(db, userId);
+        var notifications = await db.VisibleNotifications(userId, User.IsInRole("Admin"))
+            .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id).Take(200).ToListAsync();
+        return View(notifications);
+    }
     [HttpPost,ValidateAntiForgeryToken]public async Task<IActionResult> NotificationRead(int id,bool read=true){var x=await db.VisibleNotifications(UserId, User.IsInRole("Admin")).FirstOrDefaultAsync(x=>x.Id==id);if(x==null)return NotFound();x.ReadAt=read?DateTime.Now:null;await db.SaveChangesAsync();return RedirectToAction(nameof(Notifications));}
     private async Task RefreshNotifications(){var uid=UserId;if(uid==0)return;var existing=await db.SystemNotifications.Where(x=>x.UserId==uid).Select(x=>x.NotificationKey).ToListAsync();var keys=existing.ToHashSet();var pending=new List<SystemNotification>();void Add(string key,string title,string msg,string severity,string url){if(keys.Add(key))pending.Add(new SystemNotification{NotificationKey=key,UserId=uid,Title=title,Message=msg,Severity=severity,TargetUrl=url});}
       var orders=await db.PurchaseOrders.Include(x=>x.Supplier).Where(x=>x.Status!="Đã hủy"

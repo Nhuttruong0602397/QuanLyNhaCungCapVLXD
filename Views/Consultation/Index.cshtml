@@ -1,0 +1,28 @@
+﻿@model List<MaterialConsultation>
+@{ ViewData["Title"] = "Yêu cầu của tôi"; }
+<div class="content-title">
+    <h2>Yêu cầu của tôi</h2>
+    <a class="btn btn-light" asp-controller="Home" asp-action="Catalog" asp-route-section="materials">Xem vật liệu</a>
+</div>
+@if (Model.Count == 0)
+{
+    <div class="panel empty-hint">Bạn chưa gửi yêu cầu tư vấn.</div>
+}
+@foreach (var request in Model)
+{
+    <section class="panel mb-3">
+        <div class="d-flex justify-content-between gap-2">
+            <h3 class="h6">@request.MaterialName · @request.Quantity.ToString("0.##") @request.Unit</h3>
+            <span class="status-pill @(request.RespondedAt.HasValue ? "pill-done" : "pill-progress")">
+                @(request.RespondedAt.HasValue ? "Đã phản hồi" : "Chờ phản hồi")
+            </span>
+        </div>
+        <div class="muted mb-2">@request.CreatedAt.ToString("dd/MM/yyyy HH:mm")</div>
+        <p class="text-break" style="white-space: pre-wrap;">@request.Question</p>
+        @if (request.RespondedAt.HasValue)
+        {
+            <h4 class="h6">Phản hồi của nhân viên</h4>
+            <p class="text-break mb-0" style="white-space: pre-wrap;">@request.Reply</p>
+        }
+    </section>
+}

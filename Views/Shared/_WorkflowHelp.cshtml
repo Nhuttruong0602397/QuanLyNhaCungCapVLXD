@@ -1,4 +1,8 @@
 @model string
+@{
+    var isAdmin = User.IsInRole("Admin");
+    var isGuest = User.IsInRole("Khách");
+}
 <div class="modal fade" id="workflowHelp" tabindex="-1" aria-labelledby="workflowHelpTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content workflow-help">
@@ -7,89 +11,135 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </header>
             <div class="modal-body">
-                <p class="muted mb-3">Mở nhóm cần xem. Mục ghi <strong>Admin</strong> dành cho quản trị viên. Khách xem danh mục vật liệu và nhà cung cấp.</p>
+                @if (isGuest)
+                {
+                    <details name="workflow-guide" open="@(Model == "guest-catalog")">
+                        <summary>Danh mục và tư vấn vật liệu</summary>
+                        <dl>
+                            <dt>Danh mục</dt>
+                            <dd>Vào <strong>Danh mục</strong> để xem vật liệu, đơn vị tính và nhà cung cấp đang hoạt động.</dd>
+                            <dt>Vật liệu đã lưu</dt>
+                            <dd>Bấm <strong>Lưu vật liệu</strong> trên danh mục. Mở <strong>Vật liệu đã lưu</strong> để xem lại, bỏ lưu hoặc yêu cầu tư vấn.</dd>
+                            <dt>Yêu cầu tư vấn</dt>
+                            <dd>Bấm <strong>Yêu cầu tư vấn</strong> cạnh vật liệu, nhập số lượng dự kiến và câu hỏi. Mở <strong>Yêu cầu của tôi</strong> để xem trạng thái và câu trả lời.</dd>
+                        </dl>
+                    </details>
+                }
+                else
+                {
+                    @if (!isAdmin)
+                    {
+                        <details name="workflow-guide" open="@(Model == "work")">
+                            <summary>Việc cần xử lý và bàn giao</summary>
+                            <dl>
+                                <dt>Việc cần xử lý</dt>
+                                <dd>Mở mục này để xem tư vấn chờ trả lời, đơn đến hạn trong ba ngày tới và lô còn số lượng chờ kiểm tra. Bấm từng mục để xử lý.</dd>
+                                <dt>Trả lời tư vấn</dt>
+                                <dd>Mở yêu cầu, nhập câu trả lời rồi bấm <strong>Gửi phản hồi</strong>. Khách xem câu trả lời trong <strong>Yêu cầu của tôi</strong>.</dd>
+                                <dt>Bàn giao công việc</dt>
+                                <dd>Mở yêu cầu hoặc lô, chọn nhân viên nhận và nhập lý do. Việc chuyển sang danh sách của người nhận và được lưu vào lịch sử bàn giao.</dd>
+                            </dl>
+                        </details>
+                    }
+                    <details name="workflow-guide" open="@(Model == "overview")">
+                        <summary>Tổng quan và thông báo</summary>
+                        <dl>
+                            <dt>Tổng quan</dt>
+                            <dd>Xem số đơn, tỷ lệ giao đúng hạn, chất lượng và giá trị mua từng vật liệu. Bấm mã đơn để xem chi tiết.</dd>
+                            <dt>Thông báo</dt>
+                            <dd>Bấm chuông để xem việc cần xử lý. Bấm <strong>Mở</strong> để đi tới đơn, hồ sơ hoặc phiếu liên quan, rồi đánh dấu đã đọc.</dd>
+                        </dl>
+                    </details>
 
-                <details name="workflow-guide" open="@(Model == "overview")">
-                    <summary>Tổng quan và thông báo</summary>
-                    <dl>
-                        <dt>Tổng quan</dt>
-                        <dd>Xem số đơn, tỷ lệ giao đúng hạn, chất lượng và giá trị mua từng vật liệu. Bấm mã đơn để xem chi tiết.</dd>
-                        <dt>Thông báo</dt>
-                        <dd>Bấm chuông để xem việc cần xử lý. Bấm <strong>Mở</strong> để đi tới đơn, hồ sơ hoặc phiếu liên quan, rồi đánh dấu đã đọc.</dd>
-                    </dl>
-                </details>
+                    <details name="workflow-guide" open="@(Model == "purchases")">
+                        <summary>Giao dịch</summary>
+                        <dl>
+                            <dt>Yêu cầu mua hàng</dt>
+                            <dd>Bấm <strong>Tạo yêu cầu</strong> và nhập vật liệu, số lượng, lý do. Theo dõi trạng thái và bấm <strong>Tạo đơn</strong> khi yêu cầu đã được duyệt.</dd>
+                            <dt>Đơn mua hàng</dt>
+                            <dd>Bấm <strong>Tạo đơn mua hàng</strong>, chọn nhà cung cấp, vật liệu, ngày giao rồi nhập số lượng và đơn giá. Vật liệu bổ sung có thể để trống.</dd>
+                            <dt>Sửa hoặc hủy đơn</dt>
+                            <dd>Dùng <strong>Chi tiết / Sửa</strong> để mở đơn. Đơn chưa ghi nhận giao hàng có thể hủy riêng hoặc tích nhiều đơn để hủy cùng lúc.</dd>
+                            @if (isAdmin)
+                            {
+                                <dt>Hợp đồng</dt>
+                                <dd>Thêm hoặc sửa thời hạn, điều khoản và tệp hợp đồng. Mở chi tiết để tải tệp, xem lịch sử và thanh lý.</dd>
+                            }
+                        </dl>
+                    </details>
 
-                <details name="workflow-guide" open="@(Model == "purchases")">
-                    <summary>Giao dịch</summary>
-                    <dl>
-                        <dt>Yêu cầu mua hàng</dt>
-                        <dd>Bấm <strong>Tạo yêu cầu</strong> và nhập vật liệu, số lượng, lý do. Admin duyệt hoặc từ chối; yêu cầu đã duyệt có nút <strong>Tạo đơn</strong>.</dd>
-                        <dt>Đơn mua hàng</dt>
-                        <dd>Bấm <strong>Tạo đơn mua hàng</strong>, chọn nhà cung cấp, vật liệu, ngày giao rồi nhập số lượng và đơn giá. Vật liệu bổ sung có thể để trống.</dd>
-                        <dt>Sửa hoặc hủy đơn</dt>
-                        <dd>Dùng <strong>Chi tiết / Sửa</strong> để mở đơn. Đơn chưa ghi nhận giao hàng có thể hủy riêng hoặc tích nhiều đơn để hủy cùng lúc.</dd>
-                        <dt>Hợp đồng · Admin</dt>
-                        <dd>Thêm hoặc sửa thời hạn, điều khoản và tệp hợp đồng. Mở chi tiết để tải tệp, xem lịch sử và thanh lý.</dd>
-                    </dl>
-                </details>
+                    <details name="workflow-guide" open="@(Model == "tracking")">
+                        <summary>Theo dõi giao nhận, nghiệm thu và đổi trả</summary>
+                        <dl>
+                            <dt>Lịch giao</dt>
+                            <dd>Vào <strong>Theo dõi đơn → Lịch giao</strong>, chọn ngày mới và ghi lý do. Lịch cũ vẫn được lưu.</dd>
+                            <dt>Giao nhiều đợt</dt>
+                            <dd>Mở <strong>Đợt giao và lô → Ghi đợt giao mới</strong>, nhập số phiếu, ngày nhận, mã lô và số lượng. Xem tổng đã nhận và còn thiếu ở đầu trang.</dd>
+                            <dt>Tra cứu lô vật liệu</dt>
+                            <dd>Tìm theo mã lô, tên vật liệu, mã đơn hoặc nhà cung cấp. Mở kết quả để xem ngày sản xuất, phiếu giao và chứng nhận đã lưu.</dd>
+                            <dt>Kiểm tra chất lượng</dt>
+                            <dd>Bấm <strong>Kiểm tra lô</strong>, nhập số kiểm tra, số đạt và mô tả lỗi. Với các đơn nhận theo cách cũ, tạo phiếu ở mục <strong>Kiểm tra chất lượng</strong>.</dd>
+                            <dt>Đối chiếu hóa đơn</dt>
+                            <dd>Vào <strong>Theo dõi đơn → Hóa đơn</strong> và nhập số lượng từng dòng. Xem bảng đặt, nhận và hóa đơn để xử lý chênh lệch trước khi thanh toán.</dd>
+                            <dt>Đổi trả vật liệu lỗi</dt>
+                            <dd>Mở phiếu kiểm tra có lỗi, bấm <strong>Đổi trả vật liệu lỗi</strong>, rồi ghi ngày nhà cung cấp nhận lại hoặc giao bù.</dd>
+                        </dl>
+                    </details>
 
-                <details name="workflow-guide" open="@(Model == "tracking")">
-                    <summary>Theo dõi giao nhận, nghiệm thu và đổi trả</summary>
-                    <dl>
-                        <dt>Lịch giao</dt>
-                        <dd>Vào <strong>Theo dõi đơn → Lịch giao</strong>, chọn ngày mới và ghi lý do. Lịch cũ vẫn được lưu.</dd>
-                        <dt>Giao nhiều đợt</dt>
-                        <dd>Mở <strong>Đợt giao và lô → Ghi đợt giao mới</strong>, nhập số phiếu, ngày nhận, mã lô và số lượng. Xem tổng đã nhận và còn thiếu ở đầu trang.</dd>
-                        <dt>Tra cứu lô vật liệu</dt>
-                        <dd>Tìm theo mã lô, tên vật liệu, mã đơn hoặc nhà cung cấp. Mở kết quả để xem ngày sản xuất, phiếu giao và chứng nhận đã lưu.</dd>
-                        <dt>Kiểm tra chất lượng</dt>
-                        <dd>Bấm <strong>Kiểm tra lô</strong>, nhập số kiểm tra, số đạt và mô tả lỗi. Với các đơn nhận theo cách cũ, tạo phiếu ở mục <strong>Kiểm tra chất lượng</strong>.</dd>
-                        <dt>Đối chiếu hóa đơn</dt>
-                        <dd>Vào <strong>Theo dõi đơn → Hóa đơn</strong> và nhập số lượng từng dòng. Xem bảng đặt, nhận và hóa đơn để xử lý chênh lệch trước khi thanh toán.</dd>
-                        <dt>Đổi trả vật liệu lỗi</dt>
-                        <dd>Mở phiếu kiểm tra có lỗi, bấm <strong>Đổi trả vật liệu lỗi</strong>, rồi ghi ngày nhà cung cấp nhận lại hoặc giao bù.</dd>
-                    </dl>
-                </details>
+                    <details name="workflow-guide" open="@(Model == "catalog")">
+                        <summary>Danh mục và hồ sơ</summary>
+                        <dl>
+                            <dt>Nhà cung cấp</dt>
+                            <dd>Thêm hoặc sửa thông tin liên hệ. Mở tên nhà cung cấp để xem vật liệu, đơn mua và hiệu suất.</dd>
+                            <dt>Hồ sơ nhà cung cấp</dt>
+                            <dd>Bấm <strong>Hồ sơ</strong>, tải giấy tờ và nhập ngày hết hạn để được nhắc trước tối đa 30 ngày. Lưu trữ hồ sơ cũ khi thay giấy mới.</dd>
+                            <dt>Vật liệu</dt>
+                            <dd>Tìm vật liệu theo tên hoặc nhóm.</dd>
+                            @if (isAdmin)
+                            {
+                                <dt>Nhóm vật liệu</dt>
+                                <dd>Quản lý nhóm, đơn vị tính và giá tham chiếu dùng để gợi ý khi tạo đơn.</dd>
+                            }
+                        </dl>
+                    </details>
 
-                <details name="workflow-guide" open="@(Model == "catalog")">
-                    <summary>Danh mục và hồ sơ</summary>
-                    <dl>
-                        <dt>Nhà cung cấp</dt>
-                        <dd>Thêm hoặc sửa thông tin liên hệ. Mở tên nhà cung cấp để xem vật liệu, đơn mua và hiệu suất. Admin có thể ngừng hoạt động nhà cung cấp.</dd>
-                        <dt>Hồ sơ nhà cung cấp</dt>
-                        <dd>Bấm <strong>Hồ sơ</strong>, tải giấy tờ và nhập ngày hết hạn để được nhắc trước tối đa 30 ngày. Lưu trữ hồ sơ cũ khi thay giấy mới.</dd>
-                        <dt>Vật liệu và nhóm vật liệu</dt>
-                        <dd>Tìm vật liệu theo tên hoặc nhóm. Admin quản lý nhóm, đơn vị tính và giá tham chiếu dùng để gợi ý khi tạo đơn.</dd>
-                    </dl>
-                </details>
-
-                <details name="workflow-guide" open="@(Model == "reports")">
-                    <summary>Báo cáo và đánh giá <small>Admin</small></summary>
-                    <dl>
-                        <dt>Thống kê và báo cáo</dt>
-                        <dd>Xem tổng đơn, giá trị mua, chi tiêu theo tháng và bảng nhà cung cấp. Bấm <strong>Xuất báo cáo CSV</strong> để tải số liệu.</dd>
-                        <dt>So sánh giá</dt>
-                        <dd>Chọn vật liệu, khoảng thời gian hoặc nhà cung cấp để xem lịch sử đơn giá và tải CSV.</dd>
-                        <dt>So sánh giá và chất lượng</dt>
-                        <dd>Chọn cùng một vật liệu và 2–3 nhà cung cấp. Xem giá lần mua gần nhất và tỷ lệ đạt từ các phiếu nghiệm thu.</dd>
-                        <dt>Đánh giá và lịch sử</dt>
-                        <dd>Lọc điểm nhà cung cấp theo nhóm hoặc thời gian, bấm <strong>Lưu kết quả kỳ này</strong> rồi mở lịch sử theo tháng, quý hoặc năm.</dd>
-                        <dt>Tiêu chí đánh giá</dt>
-                        <dd>Chọn mẫu trọng số để lưu ngay, hoặc mở phần chỉnh tay. Tổng trọng số của các tiêu chí đang bật phải bằng 100%.</dd>
-                    </dl>
-                </details>
+                    @if (isAdmin)
+                    {
+                        <details name="workflow-guide" open="@(Model == "reports")">
+                            <summary>Báo cáo và đánh giá</summary>
+                            <dl>
+                                <dt>Thống kê và báo cáo</dt>
+                                <dd>Xem tổng đơn, giá trị mua, chi tiêu theo tháng và bảng nhà cung cấp. Bấm <strong>Xuất báo cáo CSV</strong> để tải số liệu.</dd>
+                                <dt>So sánh giá</dt>
+                                <dd>Chọn vật liệu, khoảng thời gian hoặc nhà cung cấp để xem lịch sử đơn giá và tải CSV.</dd>
+                                <dt>So sánh giá và chất lượng</dt>
+                                <dd>Chọn cùng một vật liệu và 2–3 nhà cung cấp. Xem giá lần mua gần nhất và tỷ lệ đạt từ các phiếu nghiệm thu.</dd>
+                                <dt>Đánh giá và lịch sử</dt>
+                                <dd>Lọc điểm nhà cung cấp theo nhóm hoặc thời gian, bấm <strong>Lưu kết quả kỳ này</strong> rồi mở lịch sử theo tháng, quý hoặc năm.</dd>
+                                <dt>Tiêu chí đánh giá</dt>
+                                <dd>Chọn mẫu trọng số để lưu ngay, hoặc mở phần chỉnh tay. Tổng trọng số của các tiêu chí đang bật phải bằng 100%.</dd>
+                            </dl>
+                        </details>
+                    }
+                }
 
                 <details name="workflow-guide" open="@(Model == "account")">
                     <summary>Tài khoản và nhật ký</summary>
                     <dl>
-                        <dt>Đăng ký và đăng nhập</dt>
-                        <dd>Chọn vai trò Khách hoặc Nhân viên. Khi kênh OTP khả dụng, bạn có thể nhận mã qua email hoặc SMS trước khi tạo tài khoản.</dd>
-                        <dt>Quên mật khẩu</dt>
-                        <dd>Mở <strong>Quên mật khẩu</strong> rồi dùng mã khôi phục hoặc nhận OTP. Xác thực liên hệ trước tại <strong>Email và điện thoại khôi phục</strong>.</dd>
-                        <dt>Quản lý tài khoản · Admin</dt>
-                        <dd>Mở <strong>Quản lý tài khoản</strong> để sửa thông tin, phân quyền, đặt lại mật khẩu, tạm ngưng hoặc kích hoạt tài khoản.</dd>
-                        <dt>Nhật ký tài khoản · Admin</dt>
-                        <dd>Mở nhật ký chung từ thanh bên hoặc bấm <strong>Nhật ký</strong> cạnh một tài khoản để xem hoạt động riêng.</dd>
+                        <dt>Mã khôi phục mật khẩu</dt>
+                        <dd>Tạo và cất mã khôi phục. Khi quên mật khẩu, mở <strong>Quên mật khẩu</strong> trên trang đăng nhập để dùng mã.</dd>
+                        @if (!isAdmin)
+                        {
+                            <dt>Đăng ký và khôi phục bằng OTP</dt>
+                            <dd>Dùng email hoặc số điện thoại đã xác thực để nhận OTP khi kênh gửi khả dụng. Cập nhật liên hệ trong <strong>Email và điện thoại khôi phục</strong>.</dd>
+                        }
+                        @if (isAdmin)
+                        {
+                            <dt>Quản lý tài khoản</dt>
+                            <dd>Mở <strong>Quản lý tài khoản</strong> để sửa thông tin, phân quyền, đặt lại mật khẩu, tạm ngưng hoặc kích hoạt tài khoản.</dd>
+                            <dt>Nhật ký tài khoản</dt>
+                            <dd>Mở nhật ký chung từ thanh bên hoặc bấm <strong>Nhật ký</strong> cạnh một tài khoản để xem hoạt động riêng.</dd>
+                        }
                         <dt>Đăng xuất</dt>
                         <dd>Bấm <strong>Đăng xuất</strong> trong nhóm Tài khoản và nhật ký khi dùng xong.</dd>
                     </dl>

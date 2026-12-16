@@ -1,0 +1,20 @@
+@model DeliveryLot
+@{
+    ViewData["Title"] = "Công việc kiểm tra lô";
+    var pending = (bool)ViewBag.Pending;
+    var handover = (Model.Id, "lot", pending);
+}
+<div class="content-title">
+    <h2>Lô @Model.LotCode · @Model.Material?.Name</h2>
+    <a class="btn btn-light" asp-action="Index">Quay lại</a>
+</div>
+<section class="panel mb-3">
+    <p>Số lượng đã nhận · @Model.Quantity.ToString("0.##") @Model.Material?.Unit</p>
+    <p>Phụ trách · @(Model.AssignedEmployee?.DisplayName ?? "Chưa phân công")</p>
+    @if (pending)
+    {
+        <a class="btn btn-primary" asp-controller="Operations" asp-action="InspectLot" asp-route-id="@Model.Id">Kiểm tra lô</a>
+    }
+    <a class="btn btn-light" asp-controller="Operations" asp-action="OrderTracking" asp-route-id="@Model.DeliveryBatch?.PurchaseOrderId">Xem đơn mua</a>
+</section>
+<partial name="_Handover" model="handover" />

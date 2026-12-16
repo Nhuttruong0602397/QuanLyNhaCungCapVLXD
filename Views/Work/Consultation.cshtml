@@ -1,0 +1,28 @@
+@model MaterialConsultation
+@{
+    ViewData["Title"] = "Chi tiết yêu cầu tư vấn";
+    var handover = (Model.Id, "consultation", !Model.RespondedAt.HasValue);
+}
+<div class="content-title">
+    <h2>Yêu cầu tư vấn · @Model.MaterialName</h2>
+    <a class="btn btn-light" asp-action="Index">Quay lại</a>
+</div>
+<section class="panel mb-3">
+    <p><strong>@Model.Guest?.DisplayName</strong> · @Model.Quantity.ToString("0.##") @Model.Unit</p>
+    <p class="muted">Phụ trách · @(Model.AssignedEmployee?.DisplayName ?? "Chưa phân công")</p>
+    <p class="text-break" style="white-space: pre-wrap;">@Model.Question</p>
+    @if (Model.RespondedAt.HasValue)
+    {
+        <h3 class="h6">Phản hồi của @Model.RespondedBy?.DisplayName</h3>
+        <p class="text-break mb-0" style="white-space: pre-wrap;">@Model.Reply</p>
+    }
+    else
+    {
+        <form asp-action="Reply" asp-route-id="@Model.Id" method="post">
+            <label for="reply" class="form-label">Nội dung trả lời</label>
+            <textarea id="reply" name="reply" class="form-control mb-2" rows="4" maxlength="2000" required></textarea>
+            <button class="btn btn-primary">Gửi phản hồi</button>
+        </form>
+    }
+</section>
+<partial name="_Handover" model="handover" />

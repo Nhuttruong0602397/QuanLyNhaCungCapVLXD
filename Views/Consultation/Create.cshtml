@@ -1,0 +1,14 @@
+﻿@model Material
+@{ ViewData["Title"] = "Yêu cầu tư vấn"; }
+<div class="content-title"><h2>Yêu cầu tư vấn · @Model.Name</h2></div>
+<section class="panel form-panel">
+    <form method="post" asp-action="Create" asp-route-id="@Model.Id">
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <label for="quantity" class="form-label">Số lượng dự kiến (@Model.Unit)</label>
+        <input id="quantity" name="quantity" type="number" class="form-control mb-3" min="0.01" step="0.01" value="@ViewBag.Quantity" required/>
+        <label for="question" class="form-label">Nội dung cần hỏi</label>
+        <textarea id="question" name="question" class="form-control mb-3" rows="4" maxlength="1500" required>@ViewBag.Question</textarea>
+        <button class="btn btn-primary">Gửi yêu cầu</button>
+        <a class="btn btn-light" asp-controller="Home" asp-action="Catalog" asp-route-section="materials">Về danh mục</a>
+    </form>
+</section>

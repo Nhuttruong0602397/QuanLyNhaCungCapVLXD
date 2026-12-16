@@ -1,4 +1,4 @@
-const passwordFields = document.querySelectorAll(
+﻿const passwordFields = document.querySelectorAll(
     'input[type="password"][name="password" i], input[type="password"][name="confirmPassword" i]'
 );
 
@@ -36,4 +36,35 @@ for (const [index, input] of passwordFields.entries()) {
         input.type = input.type === 'password' ? 'text' : 'password';
         updateLabel();
     });
+}
+
+const notificationBell = document.querySelector('a[data-notification-count-url]');
+if (notificationBell?.dataset.notificationCountUrl) {
+    let checkingNotifications = false;
+    async function refreshNotificationCount() {
+        if (document.hidden || checkingNotifications) return;
+        checkingNotifications = true;
+        try {
+            const response = await fetch(notificationBell.dataset.notificationCountUrl, { cache: 'no-store' });
+            if (!response.ok || response.redirected) return;
+            const count = await response.json();
+            notificationBell.setAttribute('aria-label', `Thông báo chưa đọc: ${count}`);
+            let badge = notificationBell.querySelector('b');
+            if (count > 0) {
+                if (!badge) {
+                    badge = document.createElement('b');
+                    notificationBell.append(badge);
+                }
+                badge.textContent = count > 99 ? '99+' : count;
+            } else {
+                badge?.remove();
+            }
+        } catch {
+            // Keep the last count until the next refresh.
+        } finally {
+            checkingNotifications = false;
+        }
+    }
+    window.setInterval(refreshNotificationCount, 10000);
+    document.addEventListener('visibilitychange', refreshNotificationCount);
 }

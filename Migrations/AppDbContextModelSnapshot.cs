@@ -248,6 +248,9 @@ namespace QuanLyNhaCungCapVLXD.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AssignedEmployeeId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("CertificateId")
                         .HasColumnType("int");
 
@@ -278,6 +281,8 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedEmployeeId");
 
                     b.HasIndex("CertificateId");
 
@@ -395,6 +400,68 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Materials");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.MaterialConsultation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AssignedEmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("GuestId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MaterialId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MaterialName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<string>("Reply")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RespondedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedEmployeeId");
+
+                    b.HasIndex("MaterialId");
+
+                    b.HasIndex("RespondedById");
+
+                    b.HasIndex("GuestId", "CreatedAt");
+
+                    b.ToTable("MaterialConsultations");
                 });
 
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.MaterialGroup", b =>
@@ -791,6 +858,21 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                     b.ToTable("QualityInspections");
                 });
 
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.SavedMaterial", b =>
+                {
+                    b.Property<int>("GuestId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaterialId")
+                        .HasColumnType("int");
+
+                    b.HasKey("GuestId", "MaterialId");
+
+                    b.HasIndex("MaterialId");
+
+                    b.ToTable("SavedMaterials");
+                });
+
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.Supplier", b =>
                 {
                     b.Property<int>("Id")
@@ -1083,6 +1165,50 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                     b.ToTable("UserActivityLogs");
                 });
 
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.WorkHandover", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("DeliveryLotId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FromEmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MaterialConsultationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("ToEmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TransferredAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeliveryLotId");
+
+                    b.HasIndex("FromEmployeeId");
+
+                    b.HasIndex("MaterialConsultationId");
+
+                    b.HasIndex("ToEmployeeId");
+
+                    b.ToTable("WorkHandovers", t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkHandovers_Target", "([MaterialConsultationId] IS NULL AND [DeliveryLotId] IS NOT NULL) OR ([MaterialConsultationId] IS NOT NULL AND [DeliveryLotId] IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.WorkflowAttachment", b =>
                 {
                     b.Property<int>("Id")
@@ -1134,6 +1260,11 @@ namespace QuanLyNhaCungCapVLXD.Migrations
 
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.DeliveryLot", b =>
                 {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.AppUser", "AssignedEmployee")
+                        .WithMany()
+                        .HasForeignKey("AssignedEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("QuanLyNhaCungCapVLXD.Models.WorkflowAttachment", "Certificate")
                         .WithMany()
                         .HasForeignKey("CertificateId")
@@ -1156,6 +1287,8 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .HasForeignKey("PurchaseOrderLineId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.Navigation("AssignedEmployee");
+
                     b.Navigation("Certificate");
 
                     b.Navigation("DeliveryBatch");
@@ -1174,6 +1307,36 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .IsRequired();
 
                     b.Navigation("PurchaseOrder");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.MaterialConsultation", b =>
+                {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.AppUser", "AssignedEmployee")
+                        .WithMany()
+                        .HasForeignKey("AssignedEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.AppUser", "Guest")
+                        .WithMany()
+                        .HasForeignKey("GuestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.Material", null)
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.AppUser", "RespondedBy")
+                        .WithMany()
+                        .HasForeignKey("RespondedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AssignedEmployee");
+
+                    b.Navigation("Guest");
+
+                    b.Navigation("RespondedBy");
                 });
 
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.MaterialReturn", b =>
@@ -1327,6 +1490,25 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                     b.Navigation("PurchaseOrderLine");
                 });
 
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.SavedMaterial", b =>
+                {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.AppUser", "Guest")
+                        .WithMany()
+                        .HasForeignKey("GuestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Guest");
+
+                    b.Navigation("Material");
+                });
+
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.SupplierContract", b =>
                 {
                     b.HasOne("QuanLyNhaCungCapVLXD.Models.Supplier", "Supplier")
@@ -1386,6 +1568,35 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("SubjectUser");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.WorkHandover", b =>
+                {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.DeliveryLot", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryLotId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.AppUser", "FromEmployee")
+                        .WithMany()
+                        .HasForeignKey("FromEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.MaterialConsultation", null)
+                        .WithMany()
+                        .HasForeignKey("MaterialConsultationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.AppUser", "ToEmployee")
+                        .WithMany()
+                        .HasForeignKey("ToEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FromEmployee");
+
+                    b.Navigation("ToEmployee");
                 });
 
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.DeliveryBatch", b =>

@@ -10,6 +10,7 @@ public class NotificationBellViewComponent(AppDbContext db) : ViewComponent
     {
         if (!int.TryParse(HttpContext.User.FindFirst("UserId")?.Value, out var userId)) return View(0);
         await SupplierDocumentReminders.RefreshAsync(db, userId);
+        if (HttpContext.User.IsInRole("Nhân viên")) await ConsultationNotifications.RefreshAsync(db, userId);
         var unread = await db.VisibleNotifications(userId, HttpContext.User.IsInRole("Admin")).CountAsync(x => x.ReadAt == null);
         return View(unread);
     }

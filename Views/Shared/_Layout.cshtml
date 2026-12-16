@@ -4,6 +4,7 @@
     bool At(string targetController, params string[] actions) => controller == targetController && actions.Contains(action);
     string Active(string targetController, params string[] actions) => At(targetController, actions) ? "active" : "";
     var isAdmin = User.IsInRole("Admin");
+    var isEmployee = User.IsInRole("Nhân viên");
     var isGuest = User.IsInRole("Khách");
     var trackingOpen = At("Operations", "OrderTracking", "InspectLot", "Lots") || At("Management", "Deliveries") || At("Features", "Inspections", "InspectionDetails", "InspectionCreate", "InspectionEdit", "Notifications");
     var purchasesOpen = At("Management", "Orders", "OrderCreate", "OrderEdit", "OrderFromRequest")
@@ -13,6 +14,8 @@
     var reportsOpen = At("Management", "Evaluations", "Reports")
         || At("Features", "PriceComparison", "MaterialComparison", "Criteria", "EvaluationHistory");
     var helpSection = controller is "Account" or "Otp" ? "account"
+        : controller == "Work" ? "work"
+        : controller == "Consultation" || (isGuest && At("Home", "Index", "Catalog")) ? "guest-catalog"
         : At("Features", "Notifications") ? "overview"
         : trackingOpen ? "tracking"
         : purchasesOpen ? "purchases"
@@ -54,8 +57,15 @@
                                asp-controller="Home" asp-action="Catalog" asp-route-section="materials">Vật liệu</a>
                             <a class="@(At("Home", "Catalog") && section == "suppliers" ? "active" : "")"
                                asp-controller="Home" asp-action="Catalog" asp-route-section="suppliers">Nhà cung cấp</a>
+                            <a class="@Active("Consultation", "Saved")" asp-controller="Consultation" asp-action="Saved">Vật liệu đã lưu</a>
+                            <a class="@Active("Consultation", "Index", "Create")" asp-controller="Consultation" asp-action="Index">Yêu cầu của tôi</a>
                         </div>
                     </details>
+                }
+
+                @if (isEmployee)
+                {
+                    <a class="@Active("Work", "Index", "Consultation", "Lot")" asp-controller="Work" asp-action="Index">Việc cần xử lý</a>
                 }
 
                 @if (!isGuest)
