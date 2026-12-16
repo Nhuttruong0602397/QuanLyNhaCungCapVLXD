@@ -1,0 +1,12 @@
+﻿@model RecoverySettingsInput
+@{ ViewData["Title"] = "Mã khôi phục mật khẩu"; }
+<div class="content-title"><h2>Tạo mã khôi phục</h2></div>
+<section class="panel form-panel">
+    <p>Nhập mật khẩu hiện tại để tạo mã mới. Mã cũ hết hiệu lực khi mã mới được tạo.</p>
+    <form asp-action="RecoverySettings" method="post">
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <label asp-for="Password" class="form-label"></label>
+        <input asp-for="Password" class="form-control mb-3" autocomplete="current-password" required/>
+        <button class="btn btn-primary">Tạo mã khôi phục</button>
+    </form>
+</section>

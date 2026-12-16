@@ -1,6 +1,23 @@
 @model List<PricePoint>
 @{ ViewData["Title"]="So sánh giá vật liệu"; }
-<div class="content-title"><div><h2>So sánh giá vật liệu</h2><span class="muted">Lịch sử giá từ đơn mua hàng, cùng vật liệu và đơn vị</span></div></div>
-<section class="panel mb-3"><form class="searchbar"><select id="groupFilter" class="form-select"><option value="">Tất cả nhóm</option>@foreach(string g in ViewBag.Groups){<option value="@g">@g</option>}</select><select id="materialFilter" class="form-select" name="materialId"><option value="">Chọn vật liệu</option>@foreach(Material m in ViewBag.Materials){<option value="@m.Id" data-group="@m.Group" selected="@(ViewBag.MaterialId==m.Id)">@m.Group · @m.Name (@m.Unit)</option>}</select><input class="form-control" type="date" name="from" value="@ViewBag.From"/><input class="form-control" type="date" name="to" value="@ViewBag.To"/><select class="form-select" name="supplierId"><option value="">Tất cả nhà cung cấp</option>@foreach(Supplier s in ViewBag.Suppliers){<option value="@s.Id" selected="@(ViewBag.SupplierId==s.Id)">@s.Name</option>}</select><button class="btn btn-primary">So sánh</button></form>
+<div class="content-title"><div><h2>So sánh giá vật liệu</h2><span class="muted">Lịch sử giá từ đơn mua hàng, cùng vật liệu và đơn vị</span></div><a class="btn btn-primary" asp-action="MaterialComparison" asp-route-materialId="@ViewBag.MaterialId">So sánh giá và chất lượng</a></div>
+<section class="panel mb-3"><form class="searchbar" asp-action="PriceComparison" method="get"><select id="groupFilter" name="group" class="form-select"><option value="">Tất cả nhóm</option>@foreach(string g in ViewBag.Groups){<option value="@g" selected="@((string?)ViewBag.Group == g)">@g</option>}</select><select id="materialFilter" class="form-select" name="materialId"><option value="">Chọn vật liệu</option>@foreach(Material m in ViewBag.Materials){<option value="@m.Id" data-group="@m.Group" selected="@(ViewBag.MaterialId==m.Id)">@m.Group · @m.Name (@m.Unit)</option>}</select><input class="form-control" type="date" name="from" value="@ViewBag.From"/><input class="form-control" type="date" name="to" value="@ViewBag.To"/><select class="form-select" name="supplierId"><option value="">Tất cả nhà cung cấp</option>@foreach(Supplier s in ViewBag.Suppliers){<option value="@s.Id" selected="@(ViewBag.SupplierId==s.Id)">@s.Name</option>}</select><button class="btn btn-primary">So sánh</button></form>
 @if(Model.Count>0){<div class="row g-2 mb-3"><div class="col"><div class="metric">Thấp nhất <b>@ViewBag.Low.ToString("N0") đ/@Model[0].Unit</b></div></div><div class="col"><div class="metric">Trung bình <b>@(((decimal)ViewBag.Average).ToString("N0")) đ</b></div></div><div class="col"><div class="metric">Cao nhất <b>@ViewBag.High.ToString("N0") đ</b></div></div><div class="col-auto"><a class="btn btn-outline-primary" href="@Url.Action("PriceExport",new{materialId=ViewBag.MaterialId,from=ViewBag.From,to=ViewBag.To,supplierId=ViewBag.SupplierId})">Xuất Excel (CSV)</a></div></div><canvas id="priceChart" height="90"></canvas><div class="table-responsive mt-3"><table class="table"><thead><tr><th>Ngày</th><th>Mã đơn</th><th>Nhà cung cấp</th><th>Đơn giá</th><th>Chênh lệch với thấp nhất</th></tr></thead><tbody>@foreach(var x in Model.OrderByDescending(x=>x.Date)){<tr><td>@x.Date.ToString("dd/MM/yyyy")</td><td>@x.OrderCode</td><td>@x.Supplier</td><td>@x.Price.ToString("N0") đ/@x.Unit</td><td>@((x.Price-(decimal)ViewBag.Low).ToString("N0")) đ</td></tr>}</tbody></table></div><script src="https://cdn.jsdelivr.net/npm/chart.js"></script><script>new Chart(document.getElementById('priceChart'),{type:'line',data:{labels:@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Select(x=>x.Date.ToString("dd/MM/yy")))),datasets:[{label:'Giá nhập',data:@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Select(x=>x.Price))),borderColor:'#4b9dff',backgroundColor:'#4b9dff33',tension:.3}]},options:{responsive:true,scales:{y:{ticks:{color:'#d9e6f7'}},x:{ticks:{color:'#d9e6f7'}}}}});</script>}else{<div class="empty-hint">Không có lịch sử giá phù hợp với bộ lọc.</div>}</section>
-<script>document.getElementById("groupFilter").addEventListener("change",e=>{let g=e.target.value;document.querySelectorAll("#materialFilter option[data-group]").forEach(o=>o.hidden=!!g&&o.dataset.group!==g);document.getElementById("materialFilter").value="";});</script>
+<script>
+    const groupFilter = document.getElementById('groupFilter');
+    const materialFilter = document.getElementById('materialFilter');
+    function filterMaterials() {
+        for (const option of materialFilter.querySelectorAll('option[data-group]')) {
+            option.hidden = Boolean(groupFilter.value) && groupFilter.value !== option.dataset.group;
+        }
+    }
+    groupFilter.addEventListener('change', () => {
+        filterMaterials();
+        if (materialFilter.selectedOptions[0]?.hidden) materialFilter.value = '';
+    });
+    materialFilter.addEventListener('change', () => {
+        materialFilter.form.elements.namedItem('supplierId').value = '';
+        materialFilter.form.requestSubmit();
+    });
+    filterMaterials();
+</script>

@@ -8,6 +8,8 @@ public class QualityInspection
     [Required, StringLength(24)] public string Code { get; set; } = "";
     public int PurchaseOrderId { get; set; }
     public PurchaseOrder? PurchaseOrder { get; set; }
+    public int? DeliveryLotId { get; set; }
+    public DeliveryLot? DeliveryLot { get; set; }
     public int? PurchaseOrderLineId { get; set; }
     public PurchaseOrderLine? PurchaseOrderLine { get; set; }
     public int MaterialId { get; set; }

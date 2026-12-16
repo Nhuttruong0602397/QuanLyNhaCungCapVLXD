@@ -1,0 +1,45 @@
+﻿@using QuanLyNhaCungCapVLXD.Services
+@model OtpVerificationPage
+@{
+    ViewData["Title"] = "Nhập mã OTP";
+    var reset = Model.Purpose == AccountOtpService.Reset;
+    var registration = Model.Purpose == AccountOtpService.Register;
+}
+<div class="@(User.Identity?.IsAuthenticated == true ? "content-title" : "login-wrap")">
+    <section class="login-card">
+        <h1>Nhập mã OTP</h1>
+        @if (reset)
+        {
+            <p class="muted">Nếu tài khoản có liên hệ đã xác thực trên kênh bạn chọn, mã sẽ được gửi tới liên hệ đó.</p>
+        }
+        else
+        {
+            <p class="muted">Kiểm tra hộp thư hoặc tin nhắn của kênh bạn vừa chọn.</p>
+        }
+        <form asp-action="Verify" asp-route-id="@Model.Id" method="post">
+            <input type="hidden" name="purpose" value="@Model.Purpose"/>
+            <div asp-validation-summary="All" class="text-danger"></div>
+            <label for="otpCode" class="form-label">Mã xác thực (8 chữ số)</label>
+            <input id="otpCode" name="code" class="form-control mb-3" inputmode="numeric" autocomplete="one-time-code"
+                   pattern="[0-9]{8}" minlength="8" maxlength="8" required/>
+            @if (reset)
+            {
+                <label for="otpPassword" class="form-label">Mật khẩu mới</label>
+                <input id="otpPassword" name="password" type="password" class="form-control mb-3"
+                       autocomplete="new-password" minlength="8" maxlength="128" required/>
+                <label for="otpConfirm" class="form-label">Nhập lại mật khẩu mới</label>
+                <input id="otpConfirm" name="confirmPassword" type="password" class="form-control mb-3"
+                       autocomplete="new-password" minlength="8" maxlength="128" required/>
+            }
+            <button class="btn btn-primary w-100">Xác nhận</button>
+        </form>
+        @if (registration)
+        {
+            <a class="btn btn-light mt-3" asp-controller="Account" asp-action="Register">Quay lại đăng ký</a>
+        }
+        else
+        {
+            <a class="btn btn-light mt-3" asp-action="@(reset ? "Reset" : "Contact")">Yêu cầu mã mới</a>
+        }
+    </section>
+</div>

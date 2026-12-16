@@ -1,0 +1,32 @@
+﻿@model OtpContactRequest
+@{
+    ViewData["Title"] = "Email và điện thoại khôi phục";
+    var delivery = (OtpDeliveryChoice)ViewBag.Delivery;
+}
+<div class="content-title"><h2>Email và điện thoại khôi phục</h2></div>
+<section class="panel form-panel">
+    <p>Email: @((bool)ViewBag.HasEmail ? "Đã xác thực" : "Chưa xác thực") · Điện thoại: @((bool)ViewBag.HasPhone ? "Đã xác thực" : "Chưa xác thực")</p>
+    <p class="muted">Xác thực một kênh trước khi dùng OTP đặt lại mật khẩu. Xác thực liên hệ mới sẽ thay liên hệ cũ của cùng kênh.</p>
+    @if (!delivery.Email && !delivery.Sms)
+    {
+        <div class="alert alert-info">Máy chủ chưa được cấu hình gửi OTP. Bạn có thể dùng <a asp-controller="Account" asp-action="RecoverySettings">mã khôi phục mật khẩu</a>.</div>
+    }
+    <form asp-action="Contact" method="post">
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <label for="Channel" class="form-label">Nhận mã qua</label>
+        <select asp-for="Channel" class="form-select mb-3" required>
+            <option value="">Chọn kênh gửi</option>
+            <option value="email" disabled="@(!delivery.Email)">Email</option>
+            <option value="sms" disabled="@(!delivery.Sms)">Tin nhắn SMS</option>
+        </select>
+        <label for="Contact" class="form-label">Email hoặc số điện thoại</label>
+        <input asp-for="Contact" class="form-control mb-3" placeholder="Email hoặc số 0… / +84…" maxlength="160" required/>
+        <label for="Password" class="form-label">Mật khẩu hiện tại</label>
+        <input asp-for="Password" class="form-control mb-3" autocomplete="current-password" required/>
+        <button class="btn btn-primary" disabled="@(!delivery.Email && !delivery.Sms)">Gửi mã xác thực</button>
+        @if ((bool)ViewBag.HasEmail || (bool)ViewBag.HasPhone)
+        {
+            <a class="btn btn-light" asp-action="Reset">Đặt lại mật khẩu bằng OTP</a>
+        }
+    </form>
+</section>

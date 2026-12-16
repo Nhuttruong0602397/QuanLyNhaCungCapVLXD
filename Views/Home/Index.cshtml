@@ -4,6 +4,7 @@
     ViewData["Title"] = "Tổng quan";
     var recent = (IEnumerable<QuanLyNhaCungCapVLXD.Models.PurchaseOrder>)ViewBag.Orders;
     var ranks = (List<ScoreRow>)ViewBag.Rankings;
+    var materialComparison = (List<MaterialSpendRow>)ViewBag.MaterialComparison;
 }
 <div class="welcome-row">
     <div><div class="welcome-kicker">BẢNG ĐIỀU KHIỂN</div><h2>Chào buổi sáng, @(User.FindFirst("DisplayName")?.Value ?? User.Identity?.Name) <span class="wave">✦</span></h2><p>Theo dõi hoạt động mua hàng và chất lượng nhà cung cấp của bạn.</p></div>
@@ -23,6 +24,38 @@
         <section class="panel ranking-panel"><div class="panel-heading"><div><span class="section-icon gold-ink">♛</span><div><h2>Xếp hạng nhà cung cấp</h2><small>Thang điểm 100</small></div></div><a asp-controller="Management" asp-action="Evaluations">Tất cả →</a></div><div class="table-responsive"><table class="table ranking-table"><thead><tr><th>Hạng</th><th>Nhà cung cấp</th><th>Điểm</th></tr></thead><tbody>@for(var i=0;i<Math.Min(ranks.Count,5);i++){var r=ranks[i];<tr><td><span class="rank-medal rank-@(i+1)">@(r.Total.HasValue?$"{i+1}":"—")</span></td><td><b>@r.Supplier.Name</b><small>@r.Orders đơn đã giao</small></td><td><strong>@(r.Total?.ToString("N1")??"—")</strong></td></tr>}@if(ranks.Count==0){<tr><td colspan="3" class="empty-hint">Chưa có dữ liệu đánh giá.</td></tr>}</tbody></table></div></section>
     </div>
 }
+<section class="panel mb-3">
+    <div class="panel-heading">
+        <div>
+            <span class="section-icon blue-ink" aria-hidden="true">▥</span>
+            <div><h2>So sánh vật liệu</h2><small>8 vật liệu có giá trị đặt mua cao nhất</small></div>
+        </div>
+        @if (User.IsInRole("Admin"))
+        {
+            <a asp-controller="Features" asp-action="MaterialComparison">So sánh theo nhà cung cấp →</a>
+        }
+    </div>
+    @if (materialComparison.Count == 0)
+    {
+        <div class="empty-hint">Chưa có dữ liệu mua vật liệu.</div>
+    }
+    else
+    {
+        var maxValue = materialComparison[0].Value;
+        <ul class="material-comparison list-unstyled mb-0">
+            @foreach (var material in materialComparison)
+            {
+                var percent = (material.Value / maxValue * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                var amount = material.Value.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+                <li>
+                    <span>@material.Name</span>
+                    <span class="material-comparison-track" aria-hidden="true"><span style="width: @(percent)%"></span></span>
+                    <strong>@amount ₫</strong>
+                </li>
+            }
+        </ul>
+    }
+</section>
 <section class="panel recent-panel"><div class="panel-heading"><div><span class="section-icon blue-ink">🛒</span><div><h2>Đơn mua hàng gần đây</h2><small>Các giao dịch mới nhất trong hệ thống</small></div></div><a asp-controller="Management" asp-action="Orders">Xem tất cả <span>→</span></a></div><div class="table-responsive"><table class="table recent-table"><thead><tr><th>Mã đơn</th><th>Vật liệu</th><th>Nhà cung cấp</th><th>Số lượng</th><th>Trạng thái</th><th>Ngày đặt</th><th>Ngày giao</th><th class="text-end">Tổng tiền</th></tr></thead><tbody>@foreach(var o in recent){var badge=o.Status=="Đã giao"?"pill-done":o.Status=="Giao trễ"?"pill-late":o.Status=="Đã hủy"?"pill-cancelled":"pill-progress";<tr><td><a class="code" asp-controller="Management" asp-action="OrderEdit" asp-route-id="@o.Id">@o.Code</a></td><td><b>@o.Material?.Name</b>@if(o.AdditionalLines.Count>0){<small class="table-subline">+ @o.AdditionalLines.Count vật liệu khác</small>}</td><td>@o.Supplier?.Name</td><td>@o.Quantity.ToString("N0") @o.Material?.Unit@if(o.AdditionalLines.Count>0){<small class="table-subline">và @o.AdditionalLines.Sum(l=>l.Quantity).ToString("N0") khác</small>}</td><td><span class="status-pill @badge"><i></i>@o.Status</span></td><td>@o.OrderDate.ToString("dd/MM/yyyy")</td><td>@(o.DeliveredDate?.ToString("dd/MM/yyyy")??"—")</td><td class="text-end"><b>@o.Total.ToString("N0") ₫</b></td></tr>}@if(!recent.Any()){<tr><td colspan="8" class="empty-hint">Chưa có đơn mua hàng.</td></tr>}</tbody></table></div></section>
 @section Scripts {
     @if (User.IsInRole("Admin"))

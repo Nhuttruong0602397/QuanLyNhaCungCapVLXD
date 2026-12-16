@@ -121,3 +121,216 @@ html,body{background:var(--canvas);color:var(--ink)}
     .sidebar .grouped-nav > a > span:not(.nav-icon) { display: inline; }
     .grouped-nav summary { padding: 8px 9px; }
 }
+
+.login-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(320px, 1fr);
+    width: min(940px, 100%);
+    overflow: hidden;
+    border: 1px solid #294261;
+    border-radius: 22px;
+    background: #142943;
+    box-shadow: 0 24px 70px #0008;
+}
+
+.login-layout .login-card {
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.login-photo {
+    position: relative;
+    background: #18334f;
+}
+
+.login-photo img {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.criteria-preset { max-width: 360px; }
+
+#criteria-preset-help { color: #a8bbd4; }
+
+@media (max-width: 680px) {
+    .login-layout { grid-template-columns: minmax(0, 1fr); width: min(440px, 100%); }
+    .login-photo { height: 180px; }
+    .login-layout .login-card { padding: 23px; }
+}
+
+.material-comparison li {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) minmax(80px, 4fr) minmax(100px, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    font-size: 12px;
+}
+
+.material-comparison strong { text-align: right; white-space: nowrap; }
+
+.material-comparison-track {
+    display: block;
+    height: 12px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #1b3554;
+}
+
+.material-comparison-track > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #2d86e6, #78bafa);
+}
+
+@media (max-width: 680px) {
+    .material-comparison li { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; }
+    .material-comparison-track { grid-column: 1 / -1; grid-row: 2; }
+}
+
+.supplier-comparison li + li {
+    border-top: 1px solid #29415e;
+    margin-top: 12px;
+    padding-top: 12px;
+}
+
+.supplier-comparison .comparison-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+}
+
+.supplier-comparison .comparison-label > span { flex-shrink: 0; }
+.supplier-comparison .material-comparison-track { margin: 6px 0; }
+.supplier-comparison .comparison-best > span { background: linear-gradient(90deg, #25875e, #5bce96); }
+
+.comparison-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: #1b493f;
+    color: #a0ebc2;
+    font-size: 10px;
+}
+
+.help-trigger {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-color: #355171;
+    font-size: 15px;
+    font-weight: 750;
+}
+
+.workflow-help {
+    background: #142943;
+    border-color: #355171;
+    color: #edf5ff;
+}
+
+.workflow-help .modal-header,
+.workflow-help .modal-footer { border-color: #294261; }
+
+.workflow-help details {
+    margin-bottom: 8px;
+    border: 1px solid #345271;
+    border-radius: 9px;
+}
+
+.workflow-help summary {
+    padding: 10px 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.workflow-help summary small {
+    color: #abc8e8;
+    margin-left: 4px;
+}
+
+.workflow-help details[open] summary {
+    border-bottom: 1px solid #345271;
+}
+
+.workflow-help dl {
+    margin: 0;
+    padding: 10px 12px 2px;
+}
+
+.workflow-help dd {
+    margin-bottom: 10px;
+    color: #c4d6eb;
+    font-size: 12px;
+}
+
+
+.password-field {
+    position: relative;
+}
+
+.password-field > input {
+    padding-inline-end: 44px;
+}
+
+.password-field > input::-ms-reveal {
+    display: none;
+}
+
+.password-toggle {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #93b4d5;
+}
+
+.password-toggle:hover {
+    color: #eef6ff;
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid #a8d0ff;
+    outline-offset: -3px;
+}
+
+.password-eye {
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid currentColor;
+    border-radius: 75% 18%;
+    transform: rotate(45deg);
+}
+
+.password-eye::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.password-field > input[type="text"] + .password-toggle .password-eye::after {
+    content: "";
+    position: absolute;
+    width: 19px;
+    height: 1.5px;
+    background: currentColor;
+}

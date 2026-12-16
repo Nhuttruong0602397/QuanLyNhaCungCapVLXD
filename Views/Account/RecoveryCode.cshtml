@@ -1,0 +1,18 @@
+﻿@model string
+@{ ViewData["Title"] = "Mã khôi phục mật khẩu"; }
+<div class="@(User.Identity?.IsAuthenticated == true ? "content-title" : "login-wrap")">
+    <section class="login-card">
+        <h1>Mã khôi phục mới</h1>
+        <p>Lưu mã này ở nơi an toàn. Mã chỉ hiện ở bước này và dùng được một lần để đặt lại mật khẩu.</p>
+        <label class="form-label" for="new-recovery-code">Mã khôi phục</label>
+        <textarea id="new-recovery-code" class="form-control" rows="2" readonly spellcheck="false">@Model</textarea>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a class="btn btn-primary mt-3" asp-controller="Home" asp-action="Index">Về Tổng quan</a>
+        }
+        else
+        {
+            <a class="btn btn-primary mt-3" asp-action="Login">Đến trang đăng nhập</a>
+        }
+    </section>
+</div>

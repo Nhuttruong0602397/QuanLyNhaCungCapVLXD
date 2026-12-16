@@ -22,6 +22,84 @@ namespace QuanLyNhaCungCapVLXD.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.AccountOtpChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Destination")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<DateTime?>("DispatchStartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EncryptedCode")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PasswordVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("PendingName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("PendingPasswordHash")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("PendingRole")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Destination", "CreatedAt");
+
+                    b.HasIndex("DispatchStartedAt", "CreatedAt");
+
+                    b.HasIndex("Username", "CreatedAt");
+
+                    b.ToTable("AccountOtpChallenges");
+                });
+
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.AppUser", b =>
                 {
                     b.Property<int>("Id")
@@ -61,6 +139,10 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("RecoveryCodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -71,10 +153,26 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("VerifiedEmail")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<string>("VerifiedPhone")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Username")
                         .IsUnique();
+
+                    b.HasIndex("VerifiedEmail")
+                        .IsUnique()
+                        .HasFilter("[VerifiedEmail] IS NOT NULL");
+
+                    b.HasIndex("VerifiedPhone")
+                        .IsUnique()
+                        .HasFilter("[VerifiedPhone] IS NOT NULL");
 
                     b.ToTable("Users");
                 });
@@ -113,6 +211,120 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                     b.HasIndex("ContractId");
 
                     b.ToTable("ContractChangeLogs");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.DeliveryBatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DeliveryNoteNumber")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("PurchaseOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ReceivedDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PurchaseOrderId", "DeliveryNoteNumber")
+                        .IsUnique();
+
+                    b.ToTable("DeliveryBatches");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.DeliveryLot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CertificateId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CertificateNumber")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("DeliveryBatchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LotCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("ManufacturedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("MaterialId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PurchaseOrderLineId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CertificateId");
+
+                    b.HasIndex("DeliveryBatchId");
+
+                    b.HasIndex("MaterialId");
+
+                    b.HasIndex("PurchaseOrderLineId");
+
+                    b.ToTable("DeliveryLots");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.DeliveryScheduleChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("NewDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("PreviousDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PurchaseOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PurchaseOrderId");
+
+                    b.ToTable("DeliveryScheduleChanges");
                 });
 
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.EvaluationCriterion", b =>
@@ -212,6 +424,104 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .IsUnique();
 
                     b.ToTable("MaterialGroups");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.MaterialReturn", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("QualityInspectionId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReceivedNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReplacementDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReplacementNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("SupplierReceivedDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QualityInspectionId");
+
+                    b.ToTable("MaterialReturns");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.PurchaseInvoice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("IssuedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("PurchaseOrderId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PurchaseOrderId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("PurchaseInvoices");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.PurchaseInvoiceLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("PurchaseInvoiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PurchaseOrderLineId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PurchaseInvoiceId");
+
+                    b.HasIndex("PurchaseOrderLineId");
+
+                    b.ToTable("PurchaseInvoiceLine");
                 });
 
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.PurchaseOrder", b =>
@@ -425,6 +735,9 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<int?>("DeliveryLotId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ImagePath")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -464,6 +777,8 @@ namespace QuanLyNhaCungCapVLXD.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("DeliveryLotId");
 
                     b.HasIndex("InspectorId");
 
@@ -588,6 +903,50 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                     b.HasIndex("SupplierId");
 
                     b.ToTable("SupplierContracts");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.SupplierDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("AttachmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("ExpiresOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttachmentId");
+
+                    b.HasIndex("SupplierId");
+
+                    b.ToTable("SupplierDocuments");
                 });
 
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.SupplierEvaluationSnapshot", b =>
@@ -724,6 +1083,33 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                     b.ToTable("UserActivityLogs");
                 });
 
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.WorkflowAttachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WorkflowAttachments");
+                });
+
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.ContractChangeLog", b =>
                 {
                     b.HasOne("QuanLyNhaCungCapVLXD.Models.SupplierContract", "Contract")
@@ -733,6 +1119,101 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .IsRequired();
 
                     b.Navigation("Contract");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.DeliveryBatch", b =>
+                {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.PurchaseOrder", "PurchaseOrder")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PurchaseOrder");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.DeliveryLot", b =>
+                {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.WorkflowAttachment", "Certificate")
+                        .WithMany()
+                        .HasForeignKey("CertificateId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.DeliveryBatch", "DeliveryBatch")
+                        .WithMany("Lots")
+                        .HasForeignKey("DeliveryBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.PurchaseOrderLine", "PurchaseOrderLine")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Certificate");
+
+                    b.Navigation("DeliveryBatch");
+
+                    b.Navigation("Material");
+
+                    b.Navigation("PurchaseOrderLine");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.DeliveryScheduleChange", b =>
+                {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.PurchaseOrder", "PurchaseOrder")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PurchaseOrder");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.MaterialReturn", b =>
+                {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.QualityInspection", "QualityInspection")
+                        .WithMany()
+                        .HasForeignKey("QualityInspectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("QualityInspection");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.PurchaseInvoice", b =>
+                {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.PurchaseOrder", "PurchaseOrder")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PurchaseOrder");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.PurchaseInvoiceLine", b =>
+                {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.PurchaseInvoice", "PurchaseInvoice")
+                        .WithMany("Lines")
+                        .HasForeignKey("PurchaseInvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.PurchaseOrderLine", "PurchaseOrderLine")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("PurchaseInvoice");
+
+                    b.Navigation("PurchaseOrderLine");
                 });
 
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.PurchaseOrder", b =>
@@ -807,6 +1288,11 @@ namespace QuanLyNhaCungCapVLXD.Migrations
 
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.QualityInspection", b =>
                 {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.DeliveryLot", "DeliveryLot")
+                        .WithMany()
+                        .HasForeignKey("DeliveryLotId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("QuanLyNhaCungCapVLXD.Models.AppUser", "Inspector")
                         .WithMany()
                         .HasForeignKey("InspectorId")
@@ -830,6 +1316,8 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .HasForeignKey("PurchaseOrderLineId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.Navigation("DeliveryLot");
+
                     b.Navigation("Inspector");
 
                     b.Navigation("Material");
@@ -846,6 +1334,25 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .HasForeignKey("SupplierId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Supplier");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.SupplierDocument", b =>
+                {
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.WorkflowAttachment", "Attachment")
+                        .WithMany()
+                        .HasForeignKey("AttachmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyNhaCungCapVLXD.Models.Supplier", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Attachment");
 
                     b.Navigation("Supplier");
                 });
@@ -879,6 +1386,16 @@ namespace QuanLyNhaCungCapVLXD.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("SubjectUser");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.DeliveryBatch", b =>
+                {
+                    b.Navigation("Lots");
+                });
+
+            modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.PurchaseInvoice", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("QuanLyNhaCungCapVLXD.Models.PurchaseOrder", b =>

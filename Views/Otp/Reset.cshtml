@@ -1,0 +1,28 @@
+﻿@model OtpResetRequest
+@{
+    ViewData["Title"] = "Đặt lại mật khẩu bằng OTP";
+    var delivery = (OtpDeliveryChoice)ViewBag.Delivery;
+}
+<div class="login-wrap">
+    <section class="login-card">
+        <h1>Đặt lại mật khẩu bằng OTP</h1>
+        <p class="muted">Chọn email hoặc số điện thoại đã xác thực với tài khoản Khách hoặc Nhân viên.</p>
+        @if (!delivery.Email && !delivery.Sms)
+        {
+            <div class="alert alert-info">Máy chủ chưa được cấu hình gửi OTP. Bạn vẫn có thể dùng mã khôi phục đã lưu.</div>
+        }
+        <form asp-action="Reset" method="post">
+            <div asp-validation-summary="All" class="text-danger"></div>
+            <label for="Username" class="form-label">Tên đăng nhập</label>
+            <input asp-for="Username" class="form-control mb-3" autocomplete="username" required/>
+            <label for="Channel" class="form-label">Nhận mã qua</label>
+            <select asp-for="Channel" class="form-select mb-3" required>
+                <option value="">Chọn kênh gửi</option>
+                <option value="email" disabled="@(!delivery.Email)">Email</option>
+                <option value="sms" disabled="@(!delivery.Sms)">Tin nhắn SMS</option>
+            </select>
+            <button class="btn btn-primary w-100" disabled="@(!delivery.Email && !delivery.Sms)">Gửi mã OTP</button>
+        </form>
+        <a class="btn btn-light mt-3" asp-controller="Account" asp-action="ForgotPassword">Dùng mã khôi phục</a>
+    </section>
+</div>

@@ -1,2 +1,41 @@
-@{Layout="_Layout";ViewData["Title"]="Đăng nhập";}
-<div class="login-wrap"><section class="login-card"><div class="login-logo">NT</div><div class="eyebrow">NHỰT TRƯỜNG VLXD</div><h1>Chào mừng trở lại</h1><p class="muted mb-4">Đăng nhập để quản lý hoạt động mua hàng và nhà cung cấp.</p>@if(ViewBag.Error!=null){<div class="alert alert-danger">@ViewBag.Error</div>}<form method="post" asp-action="Login"><input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl"/><label class="form-label">Tên đăng nhập</label><input class="form-control mb-3" name="username" required autocomplete="username" placeholder="Nhập tên đăng nhập"/><label class="form-label">Mật khẩu</label><input class="form-control mb-3" name="password" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu"/><button class="btn btn-primary w-100">Đăng nhập hệ thống <span class="ms-1">→</span></button></form><div class="demo-login"><b>Tài khoản trải nghiệm</b><br/>Admin: admin / admin123<br/>Nhân viên: nhanvien / 123456</div><div class="demo-login"><b>Sample employee accounts</b><br/>nhanvien01 / Demo@12345<br/>nhanvien02 / Demo@12345<br/>nhanvien04 / Demo@12345</div><div class="text-center muted mt-3">© 2026 Nhựt Trường VLXD</div></section></div>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Đăng nhập";
+}
+<div class="login-wrap">
+    <div class="login-layout">
+        <div class="login-photo">
+            <img src="~/images/login-materials.jpg" asp-append-version="true" alt="Xi măng, gạch và thép trong kho vật liệu xây dựng"/>
+        </div>
+        <section class="login-card">
+            <div class="login-logo">NT</div>
+            <div class="eyebrow">NHỰT TRƯỜNG VLXD</div>
+            <h1>Chào mừng trở lại</h1>
+            <p class="muted mb-4">Đăng nhập để quản lý hoạt động mua hàng và nhà cung cấp.</p>
+            @if (ViewBag.Error != null)
+            {
+                <div class="alert alert-danger">@ViewBag.Error</div>
+            }
+            <form method="post" asp-action="Login">
+                <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl"/>
+                <label class="form-label" for="login-username">Tên đăng nhập</label>
+                <input id="login-username" class="form-control mb-3" name="username" required autocomplete="username" placeholder="Nhập tên đăng nhập"/>
+                <label class="form-label" for="login-password">Mật khẩu</label>
+                <input id="login-password" class="form-control mb-3" name="password" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu"/>
+                <button class="btn btn-primary w-100">Đăng nhập hệ thống <span class="ms-1">→</span></button>
+            </form>
+            <div class="d-flex flex-wrap justify-content-between gap-2 mt-3">
+                <a class="btn btn-sm btn-outline-info" asp-action="ForgotPassword">Quên mật khẩu</a>
+                <a class="btn btn-sm btn-outline-primary" asp-action="Register">Đăng ký</a>
+            </div>
+            <div class="demo-login">
+                <b>Tài khoản mẫu</b><br/>
+                Admin: admin / admin123<br/>
+                Nhân viên: nhanvien / 123456<br/>
+                Nhân viên: nhanvien02 / Demo@12345<br/>
+                Khách: khach / Khach@12345
+            </div>
+            <div class="text-center muted mt-3">© 2026 Nhựt Trường VLXD</div>
+        </section>
+    </div>
+</div>

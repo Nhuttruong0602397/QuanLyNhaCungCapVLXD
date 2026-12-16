@@ -1,0 +1,33 @@
+﻿@model List<DeliveryLot>
+@{ ViewData["Title"] = "Tra cứu lô vật liệu"; }
+<div class="content-title"><h2>Tra cứu lô vật liệu</h2></div>
+<section class="panel">
+    <form method="get" class="searchbar">
+        <input class="form-control" name="q" value="@ViewBag.Q" placeholder="Mã lô, vật liệu, mã đơn hoặc nhà cung cấp" aria-label="Tìm lô"/>
+        <button class="btn btn-primary">Tìm lô</button>
+    </form>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Mã lô / vật liệu</th><th>Nhà cung cấp</th><th>Số lượng</th><th>Sản xuất</th><th>Phiếu giao / ngày nhận</th><th>Chứng nhận</th></tr></thead>
+            <tbody>
+                @foreach (var lot in Model)
+                {
+                    var batch = lot.DeliveryBatch!;
+                    <tr>
+                        <td><strong>@lot.LotCode</strong><br/>@lot.Material?.Name</td>
+                        <td>@batch.PurchaseOrder?.Supplier?.Name</td>
+                        <td>@lot.Quantity.ToString("0.##") @lot.Material?.Unit</td>
+                        <td>@(lot.ManufacturedDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                        <td><a class="btn btn-sm btn-outline-info" asp-action="OrderTracking" asp-route-id="@batch.PurchaseOrderId">@batch.PurchaseOrder?.Code</a>
+                            <br/>@batch.DeliveryNoteNumber · @batch.ReceivedDate.ToString("dd/MM/yyyy")</td>
+                        <td>
+                            @(string.IsNullOrEmpty(lot.CertificateNumber) ? "—" : lot.CertificateNumber)
+                            @if (lot.CertificateId.HasValue) { <a class="btn btn-sm btn-light" asp-action="Download" asp-route-id="@lot.CertificateId">Tải tệp</a> }
+                        </td>
+                    </tr>
+                }
+                @if (Model.Count == 0) { <tr><td colspan="6" class="empty-hint">Chưa có lô phù hợp.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</section>

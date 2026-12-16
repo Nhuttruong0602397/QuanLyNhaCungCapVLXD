@@ -1,0 +1,58 @@
+@model RegisterInput
+@{
+    ViewData["Title"] = "Đăng ký";
+    var delivery = (OtpDeliveryChoice)ViewBag.Delivery;
+}
+<div class="login-wrap">
+    <section class="login-card">
+        <div class="login-logo">NT</div>
+        <h1>Đăng ký tài khoản</h1>
+        <p class="muted">Chọn vai trò và kênh xác thực. Bạn sẽ nhận mã khôi phục sau khi đăng ký thành công.</p>
+        <form asp-action="Register" method="post">
+            <div asp-validation-summary="All" class="text-danger"></div>
+            <label asp-for="DisplayName" class="form-label"></label>
+            <input asp-for="DisplayName" class="form-control mb-3" autocomplete="name" required/>
+            <label asp-for="Username" class="form-label"></label>
+            <input asp-for="Username" class="form-control mb-3" autocomplete="username" required/>
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control mb-3" autocomplete="new-password" minlength="8" maxlength="128" required/>
+            <label asp-for="ConfirmPassword" class="form-label"></label>
+            <input asp-for="ConfirmPassword" class="form-control mb-3" autocomplete="new-password" required/>
+            <label asp-for="Role" class="form-label">Vai trò</label>
+            <select asp-for="Role" class="form-select mb-3">
+                <option value="Nhân viên">Nhân viên</option>
+                <option value="Khách">Khách</option>
+            </select>
+            <label asp-for="Channel" class="form-label">Xác thực khi đăng ký</label>
+            <select asp-for="Channel" class="form-select mb-3" id="registerChannel">
+                <option value="">Dùng mã khôi phục sau khi đăng ký</option>
+                <option value="email" disabled="@(!delivery.Email)">Nhận OTP qua email</option>
+                <option value="sms" disabled="@(!delivery.Sms)">Nhận OTP qua SMS</option>
+            </select>
+            @if (!delivery.Email || !delivery.Sms)
+            {
+                <p class="muted">Tùy chọn bị mờ là kênh OTP chưa được cấu hình trên máy chủ.</p>
+            }
+            <div id="registerContact">
+                <label asp-for="Contact" class="form-label">Email hoặc số điện thoại nhận OTP</label>
+                <input asp-for="Contact" class="form-control mb-3" placeholder="Email hoặc số 0… / +84…" maxlength="160"/>
+            </div>
+            <button class="btn btn-primary w-100">Tiếp tục đăng ký</button>
+        </form>
+        <a class="btn btn-light mt-3" asp-action="Login">Quay lại đăng nhập</a>
+    </section>
+</div>
+
+@section Scripts {
+    <script>
+        const registerChannel = document.getElementById('registerChannel');
+        const contactBlock = document.getElementById('registerContact');
+        const registerContact = contactBlock.querySelector('input');
+        function updateContact() {
+            contactBlock.hidden = !registerChannel.value;
+            registerContact.required = Boolean(registerChannel.value);
+        }
+        registerChannel.addEventListener('change', updateContact);
+        updateContact();
+    </script>
+}

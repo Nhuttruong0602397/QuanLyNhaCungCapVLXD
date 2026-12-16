@@ -1,0 +1,55 @@
+﻿@model SupplierDocumentsView
+@{ ViewData["Title"] = "Hồ sơ nhà cung cấp"; }
+<div class="content-title">
+    <h2>Hồ sơ · @Model.Supplier.Name</h2>
+    <a class="btn btn-light" asp-controller="Management" asp-action="SupplierDetails" asp-route-id="@Model.Supplier.Id">Chi tiết nhà cung cấp</a>
+</div>
+<section class="panel mb-3">
+    <h3 class="h6">Thêm giấy tờ</h3>
+    <form asp-action="AddSupplierDocument" asp-route-id="@Model.Supplier.Id" method="post" enctype="multipart/form-data" class="row g-2">
+        <div class="col-md-4"><label class="form-label" for="docCategory">Loại tài liệu</label>
+            <select id="docCategory" name="category" class="form-select">
+                @foreach (string category in ViewBag.Categories) { <option>@category</option> }
+            </select></div>
+        <div class="col-md-4"><label class="form-label" for="docTitle">Tên tài liệu</label>
+            <input id="docTitle" name="title" class="form-control" maxlength="150" required/></div>
+        <div class="col-md-4"><label class="form-label" for="docNumber">Số giấy tờ (tùy chọn)</label>
+            <input id="docNumber" name="number" class="form-control" maxlength="100"/></div>
+        <div class="col-md-4"><label class="form-label" for="docExpiry">Ngày hết hạn (tùy chọn)</label>
+            <input id="docExpiry" name="expiresOn" class="form-control" type="date"/></div>
+        <div class="col-md-5"><label class="form-label" for="docFile">Tệp PDF, JPG hoặc PNG (tối đa 5 MB)</label>
+            <input id="docFile" name="attachment" class="form-control" type="file" accept=".pdf,.jpg,.jpeg,.png" required/></div>
+        <div class="col-md-3 align-self-end"><button class="btn btn-primary">Lưu hồ sơ</button></div>
+    </form>
+</section>
+<section class="panel">
+    <h3 class="h6">Giấy tờ đã lưu</h3>
+    <p class="muted">Hệ thống nhắc trên chuông thông báo khi giấy tờ còn tối đa 30 ngày hoặc đã hết hạn.</p>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Tài liệu</th><th>Số giấy tờ</th><th>Hết hạn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody>
+                @foreach (var doc in Model.Documents)
+                {
+                    var expires = doc.ExpiresOn?.Date;
+                    var status = doc.Archived ? "Đã lưu trữ" : expires == null ? "Không đặt hạn"
+                        : expires < DateTime.Today ? "Đã hết hạn" : expires <= DateTime.Today.AddDays(30) ? "Sắp hết hạn" : "Còn hiệu lực";
+                    <tr>
+                        <td><strong>@doc.Title</strong><br/><small>@doc.Category</small></td>
+                        <td>@doc.Number</td><td>@(expires?.ToString("dd/MM/yyyy") ?? "—")</td><td>@status</td>
+                        <td>
+                            <a class="btn btn-sm btn-outline-info" asp-action="Download" asp-route-id="@doc.AttachmentId" title="@doc.FileName">Tải tệp</a>
+                            @if (!doc.Archived)
+                            {
+                                <form class="d-inline" asp-action="ArchiveDocument" asp-route-id="@doc.Id" method="post">
+                                    <button class="btn btn-sm btn-light">Lưu trữ</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (Model.Documents.Count == 0) { <tr><td colspan="5" class="empty-hint">Chưa có tài liệu.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</section>

@@ -56,6 +56,7 @@
                         <td>@order.Total.ToString("N0") ₫</td>
                         <td>@order.Status</td>
                         <td class="text-nowrap">
+                            <a asp-controller="Operations" asp-action="OrderTracking" asp-route-id="@order.Id" class="btn btn-sm btn-outline-primary">Theo dõi đơn</a>
                             <a asp-action="OrderEdit" asp-route-id="@order.Id" class="btn btn-sm btn-outline-info">Chi tiết / Sửa</a>
                             @if (!isCancelled && !hasReceipt)
                             {

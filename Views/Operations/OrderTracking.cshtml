@@ -1,0 +1,271 @@
+﻿@using System.Globalization
+@model OrderTrackingView
+@{
+    ViewData["Title"] = "Theo dõi đơn mua";
+    var order = Model.Order;
+    var today = DateTime.Today.ToString("yyyy-MM-dd");
+    string Quantity(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    var cancelled = order.Status == "Đã hủy";
+}
+<div class="content-title">
+    <div>
+        <h2>@order.Code · @order.Supplier?.Name</h2>
+        <span class="muted">@order.Status · Đặt ngày @order.OrderDate.ToString("dd/MM/yyyy")</span>
+    </div>
+    <a class="btn btn-light" asp-controller="Management" asp-action="Deliveries">Danh sách giao nhận</a>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a href="#schedule" class="btn btn-light">Lịch giao</a>
+    <a href="#receipts" class="btn btn-light">Đợt giao và lô</a>
+    <a href="#invoices" class="btn btn-light">Hóa đơn</a>
+    <a href="#returns" class="btn btn-light">Đổi trả</a>
+    <a asp-action="SupplierDocuments" asp-route-id="@order.SupplierId" class="btn btn-outline-info">Hồ sơ nhà cung cấp</a>
+</div>
+
+<section class="panel mb-3">
+    <h3 class="h6">Đối chiếu đơn mua, phiếu giao và hóa đơn</h3>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Vật liệu</th><th>Đặt mua</th><th>Đã nhận</th><th>Còn thiếu</th><th>Trên hóa đơn</th><th>Hóa đơn − Đã nhận</th><th>Kết quả</th></tr></thead>
+            <tbody>
+                @foreach (var line in Model.Lines)
+                {
+                    var delta = line.Invoiced - line.Received;
+                    <tr>
+                        <td>@line.Name <span class="muted">@line.Unit</span></td>
+                        <td>@Quantity(line.Ordered)</td><td>@Quantity(line.Received)</td><td>@Quantity(line.Remaining)</td>
+                        <td>@Quantity(line.Invoiced)</td><td>@delta.ToString("+0.##;-0.##;0", CultureInfo.InvariantCulture)</td>
+                        <td>
+                            @if (Model.Invoices.Count == 0) { <span class="muted">Chưa có hóa đơn</span> }
+                            else if (delta != 0) { <span class="status-pill pill-late">Chênh lệch nhận / hóa đơn</span> }
+                            else if (line.Received != line.Ordered) { <span class="status-pill pill-progress">Khớp phần đã nhận; chưa đủ đơn</span> }
+                            else { <span class="status-pill pill-done">Khớp cả ba</span> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <small class="muted">Tổng thực nhận bao gồm số liệu giao nhận đã có trước khi ghi theo đợt. Phiếu đổi trả được theo dõi riêng.</small>
+</section>
+
+<section class="panel mb-3" id="schedule">
+    <h3 class="h6">Lịch giao · @order.ExpectedDate.ToString("dd/MM/yyyy")</h3>
+    @if (Model.CanReceive)
+    {
+        <form asp-action="Reschedule" asp-route-id="@order.Id" method="post" class="row g-2 align-items-end mb-3">
+            <div class="col-md-3"><label class="form-label" for="newDate">Ngày giao mới</label>
+                <input id="newDate" name="newDate" type="date" min="@order.OrderDate.ToString("yyyy-MM-dd")" class="form-control" required/></div>
+            <div class="col-md-6"><label class="form-label" for="scheduleReason">Lý do đổi lịch</label>
+                <input id="scheduleReason" name="reason" class="form-control" maxlength="500" required/></div>
+            <div class="col-md-3"><button class="btn btn-primary">Đổi lịch giao</button></div>
+        </form>
+    }
+    @if (Model.Schedule.Count > 0)
+    {
+        <div class="table-responsive">
+            <table class="table">
+                <thead><tr><th>Lịch cũ</th><th>Lịch mới</th><th>Lý do</th><th>Người đổi / thời điểm</th></tr></thead>
+                <tbody>
+                    @foreach (var change in Model.Schedule)
+                    {
+                        <tr><td>@change.PreviousDate.ToString("dd/MM/yyyy")</td><td>@change.NewDate.ToString("dd/MM/yyyy")</td>
+                            <td>@change.Reason</td><td>@change.ChangedBy · @change.ChangedAt.ToString("dd/MM/yyyy HH:mm")</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else { <p class="muted mb-0">Chưa đổi lịch giao.</p> }
+</section>
+
+<section class="panel mb-3" id="receipts">
+    <div class="content-title"><h3 class="h6 mb-0">Đợt giao và lô vật liệu</h3><a class="btn btn-light" asp-action="Lots">Tra cứu mã lô</a></div>
+    @if (Model.CanReceive)
+    {
+        var available = Model.Lines.Where(x => x.Remaining > 0).ToList();
+        <details class="mb-3">
+            <summary class="fw-semibold">Ghi đợt giao mới</summary>
+            <form asp-action="Receive" asp-route-id="@order.Id" method="post" enctype="multipart/form-data" class="mt-3">
+                <div class="row g-2 mb-2">
+                    <div class="col-md-4"><label class="form-label" for="deliveryNoteNumber">Số phiếu giao</label>
+                        <input id="deliveryNoteNumber" name="deliveryNoteNumber" class="form-control" maxlength="80" required/></div>
+                    <div class="col-md-4"><label class="form-label" for="receivedDate">Ngày thực nhận</label>
+                        <input id="receivedDate" name="receivedDate" class="form-control" type="date"
+                               min="@order.OrderDate.ToString("yyyy-MM-dd")" max="@today" value="@today" required/></div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Dòng vật liệu</th><th>Số lượng nhận</th><th>Mã lô</th><th>Ngày sản xuất</th><th>Số chứng nhận</th><th>Tệp chứng nhận</th></tr></thead>
+                        <tbody id="receive-lot-rows">
+                            @for (var i = 0; i < available.Count; i++)
+                            {
+                                <tr>
+                                    <td><select class="form-select" name="lines[@i].LineKey" aria-label="Dòng vật liệu">
+                                        @foreach (var line in available)
+                                        {
+                                            <option value="@line.Key" selected="@(line.Key == available[i].Key)">@line.Name · Còn @Quantity(line.Remaining) @line.Unit</option>
+                                        }
+                                    </select></td>
+                                    <td><input class="form-control" type="number" min="0.01" step="0.01" name="lines[@i].Quantity" aria-label="Số lượng nhận"/></td>
+                                    <td><input class="form-control" maxlength="100" name="lines[@i].LotCode" aria-label="Mã lô"/></td>
+                                    <td><input class="form-control" type="date" name="lines[@i].ManufacturedDate" aria-label="Ngày sản xuất"/></td>
+                                    <td><input class="form-control" maxlength="150" name="lines[@i].CertificateNumber" aria-label="Số chứng nhận"/></td>
+                                    <td><input class="form-control" type="file" name="lines[@i].CertificateFile" accept=".pdf,.jpg,.jpeg,.png" aria-label="Tệp chứng nhận"/></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="muted mt-2">Để trống dòng không giao. Nếu một vật liệu có nhiều mã lô, thêm một dòng cho mỗi lô.</p>
+                <button class="btn btn-light" type="button" id="add-receive-lot">Thêm dòng lô</button>
+                <button class="btn btn-primary" type="submit">Lưu đợt giao</button>
+            </form>
+        </details>
+    }
+    @foreach (var batch in Model.Batches)
+    {
+        <div class="mb-3">
+            <h4 class="h6">@batch.DeliveryNoteNumber · @batch.ReceivedDate.ToString("dd/MM/yyyy")</h4>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead><tr><th>Mã lô</th><th>Vật liệu</th><th>Số lượng</th><th>Sản xuất</th><th>Chứng nhận</th><th>Nghiệm thu</th></tr></thead>
+                    <tbody>
+                        @foreach (var lot in batch.Lots.OrderBy(x => x.Id))
+                        {
+                            var inspections = Model.Inspections.Where(x => x.DeliveryLotId == lot.Id).ToList();
+                            <tr>
+                                <td><a asp-action="Lots" asp-route-q="@lot.LotCode">@lot.LotCode</a></td>
+                                <td>@lot.Material?.Name</td><td>@Quantity(lot.Quantity) @lot.Material?.Unit</td>
+                                <td>@(lot.ManufacturedDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td>
+                                    @(string.IsNullOrEmpty(lot.CertificateNumber) ? "—" : lot.CertificateNumber)
+                                    @if (lot.CertificateId.HasValue) { <a class="btn btn-sm btn-light" asp-action="Download" asp-route-id="@lot.CertificateId">Tải tệp</a> }
+                                </td>
+                                <td>
+                                    @foreach (var inspection in inspections)
+                                    {
+                                        <a class="btn btn-sm btn-outline-info" asp-controller="Features" asp-action="InspectionDetails" asp-route-id="@inspection.Id">@inspection.Outcome</a>
+                                    }
+                                    @if (!cancelled && inspections.Sum(x => x.QuantityReceived) < lot.Quantity)
+                                    {
+                                        <a class="btn btn-sm btn-outline-primary" asp-action="InspectLot" asp-route-id="@lot.Id">Kiểm tra lô</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    @if (Model.Batches.Count == 0) { <p class="muted mb-0">Chưa có đợt giao được ghi theo lô.</p> }
+</section>
+
+<section class="panel mb-3" id="invoices">
+    <h3 class="h6">Hóa đơn</h3>
+    @if (!cancelled)
+    {
+        <details class="mb-3">
+            <summary class="fw-semibold">Ghi hóa đơn</summary>
+            <form asp-action="AddInvoice" asp-route-id="@order.Id" method="post" class="row g-2 mt-2">
+                <div class="col-md-6"><label class="form-label" for="invoiceNumber">Số hóa đơn</label>
+                    <input id="invoiceNumber" name="number" class="form-control" maxlength="80" required/></div>
+                <div class="col-md-6"><label class="form-label" for="issuedDate">Ngày hóa đơn</label>
+                    <input id="issuedDate" name="issuedDate" class="form-control" type="date" max="@today" value="@today" required/></div>
+                @foreach (var line in Model.Lines)
+                {
+                    <div class="col-md-4"><label class="form-label" for="invoice-@line.Key">@line.Name (@line.Unit)</label>
+                        <input id="invoice-@line.Key" name="quantity[@line.Key]" class="form-control" type="number" min="0" step="0.01"/></div>
+                }
+                <div class="col-12"><button class="btn btn-primary">Lưu hóa đơn</button></div>
+            </form>
+        </details>
+    }
+    @foreach (var invoice in Model.Invoices)
+    {
+        <details class="mb-2">
+            <summary>@invoice.Number · @invoice.IssuedDate.ToString("dd/MM/yyyy")</summary>
+            <ul class="mt-2 mb-2">
+                @foreach (var line in invoice.Lines)
+                {
+                    var ordered = Model.Lines.Single(x => x.Key == (line.PurchaseOrderLineId ?? 0));
+                    <li>@ordered.Name · @Quantity(line.Quantity) @ordered.Unit</li>
+                }
+            </ul>
+        </details>
+    }
+    @if (Model.Invoices.Count == 0) { <p class="muted mb-0">Chưa có hóa đơn cho đơn này.</p> }
+</section>
+
+<section class="panel" id="returns">
+    <h3 class="h6">Đổi trả vật liệu lỗi</h3>
+    @foreach (var inspection in Model.Inspections.Where(x => x.RejectedQuantity > 0))
+    {
+        var remaining = inspection.RejectedQuantity - Model.Returns.Where(x => x.QualityInspectionId == inspection.Id).Sum(x => x.Quantity);
+        if (!cancelled && remaining > 0)
+        {
+            <details class="mb-3" id="return-inspection-@inspection.Id">
+                <summary>@inspection.Material?.Name · @inspection.Code · Còn @Quantity(remaining) @inspection.Material?.Unit lỗi chưa lập phiếu</summary>
+                <form asp-action="AddReturn" method="post" class="row g-2 align-items-end mt-2">
+                    <input type="hidden" name="inspectionId" value="@inspection.Id"/>
+                    <div class="col-md-3"><label class="form-label" for="returnQuantity-@inspection.Id">Số lượng đổi trả</label>
+                        <input id="returnQuantity-@inspection.Id" name="quantity" class="form-control" type="number" min="0.01" max="@Quantity(remaining)" step="0.01" required/></div>
+                    <div class="col-md-6"><label class="form-label" for="returnReason-@inspection.Id">Lý do</label>
+                        <input id="returnReason-@inspection.Id" name="reason" class="form-control" maxlength="500" required/></div>
+                    <div class="col-md-3"><button class="btn btn-primary">Tạo phiếu đổi trả</button></div>
+                </form>
+            </details>
+        }
+    }
+    @foreach (var item in Model.Returns)
+    {
+        <div class="border-top py-3">
+            <h4 class="h6">ĐT-@item.Id · @item.QualityInspection?.Material?.Name · @Quantity(item.Quantity) @item.QualityInspection?.Material?.Unit</h4>
+            <p class="mb-1">@item.Reason</p>
+            <div class="muted">
+                <a asp-controller="Features" asp-action="InspectionDetails" asp-route-id="@item.QualityInspectionId">@item.QualityInspection?.Code</a>
+                · Lập ngày @item.CreatedAt.ToString("dd/MM/yyyy")
+            </div>
+            @if (!item.SupplierReceivedDate.HasValue && !item.ReplacementDate.HasValue)
+            { <span class="status-pill pill-progress mt-2">Chờ xử lý</span> }
+            @if (item.SupplierReceivedDate.HasValue)
+            { <div class="mt-2">Nhà cung cấp đã nhận lại · @item.SupplierReceivedDate.Value.ToString("dd/MM/yyyy") @item.ReceivedNote</div> }
+            @if (item.ReplacementDate.HasValue)
+            { <div class="mt-2">Đã giao bù · @item.ReplacementDate.Value.ToString("dd/MM/yyyy") @item.ReplacementNote</div> }
+            @if (!item.SupplierReceivedDate.HasValue || !item.ReplacementDate.HasValue)
+            {
+                <form asp-action="ResolveReturn" asp-route-id="@item.Id" method="post" class="row g-2 mt-2">
+                    <div class="col-md-4"><select class="form-select" name="operation" aria-label="Kết quả đổi trả">
+                        @if (!item.SupplierReceivedDate.HasValue) { <option value="received">Nhà cung cấp đã nhận lại</option> }
+                        @if (!item.ReplacementDate.HasValue) { <option value="replacement">Đã giao bù</option> }
+                    </select></div>
+                    <div class="col-md-2"><input class="form-control" type="date" name="date" max="@today" value="@today" aria-label="Ngày xác nhận" required/></div>
+                    <div class="col-md-4"><input class="form-control" name="note" maxlength="500" placeholder="Ghi chú hoặc số phiếu" aria-label="Ghi chú đổi trả"/></div>
+                    <div class="col-md-2"><button class="btn btn-outline-primary">Xác nhận</button></div>
+                </form>
+            }
+        </div>
+    }
+    @if (Model.Returns.Count == 0) { <p class="muted mb-0">Chưa có phiếu đổi trả.</p> }
+</section>
+
+@section Scripts {
+<script>
+    const lotRows = document.getElementById('receive-lot-rows');
+    document.getElementById('add-receive-lot')?.addEventListener('click', () => {
+        const row = lotRows.rows[0].cloneNode(true);
+        const index = lotRows.rows.length;
+        for (const field of row.querySelectorAll('[name]')) {
+            field.name = field.name.replace(/\[\d+\]/, '[' + index + ']');
+            if (field.tagName === 'INPUT') field.value = '';
+        }
+        lotRows.append(row);
+        row.querySelector('select').focus();
+    });
+
+    const requestedReturn = document.getElementById(location.hash.slice(1));
+    if (requestedReturn?.tagName === 'DETAILS') requestedReturn.open = true;
+</script>
+}

@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using QuanLyNhaCungCapVLXD.Controllers;
@@ -5,267 +8,339 @@ using QuanLyNhaCungCapVLXD.Models;
 
 namespace QuanLyNhaCungCapVLXD.Data;
 
-/// <summary>
-/// Idempotent, explicitly labeled SQL seed rows for exercising the new workflows.
-/// Existing business rows are never changed or removed.
-/// </summary>
 public static class FeatureSampleData
 {
     public static async Task InitializeAsync(AppDbContext db, IPasswordHasher<AppUser> hasher)
     {
-        var admin = await db.Users.FirstOrDefaultAsync(x => x.Role == "Admin");
-        if (admin == null) return;
+        if (await db.Users.AnyAsync() || await db.Suppliers.AnyAsync() || await db.Materials.AnyAsync()) return;
 
-        var staffDefinitions = new[]
-        {
-            ("nhanvien01", "Nguyễn Văn An", "nguyenvanan.demo@example.local", true),
-            ("nhanvien02", "Trần Văn Bình", "tranvanbinh.demo@example.local", true),
-            ("nhanvien03", "Lê Văn Nam", "levannam.demo@example.local", false),
-            ("nhanvien04", "Phạm Thu Hà", "phamthuha.demo@example.local", true)
-        };
-        foreach (var item in staffDefinitions)
-        {
-            if (await db.Users.AnyAsync(x => x.Username == item.Item1)) continue;
-            var user = new AppUser { Username = item.Item1, DisplayName = item.Item2, Email = item.Item3,
-                Role = "Nhân viên", IsActive = item.Item4,
-                InactiveReason = item.Item4 ? null : "Tạm ngưng tài khoản mẫu để kiểm thử quy trình khóa/mở.",
-                AccessChangedAt = item.Item4 ? null : DateTime.Now,
-                AccessChangedBy = item.Item4 ? null : admin.Username };
-            user.PasswordHash = hasher.HashPassword(user, "Demo@12345");
-            db.Users.Add(user);
-            await db.SaveChangesAsync();
-            if (!item.Item4) db.UserActivityLogs.Add(new UserActivityLog { SubjectUserId = user.Id,
-                Action = "Tạm ngưng tài khoản", Details = user.InactiveReason!, Actor = admin.Username,
-                OccurredAt = DateTime.Now.AddDays(-2) });
-        }
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var today = DateTime.Today;
+        var admin = User("admin", "Quản trị viên", "Admin", "admin123");
+        var buyer = User("nhanvien", "Nguyễn Văn An", "Nhân viên", "123456");
+        var inspector = User("nhanvien02", "Trần Thu Hà", "Nhân viên", "Demo@12345");
+        var guest = User("khach", "Khách tham quan", "Khách", "Khach@12345");
+        db.Users.AddRange(admin, buyer, inspector, guest);
 
-        var sampleSuppliers = new[]
+        var suppliers = new[]
         {
-            new Supplier { Code = "NCC-DEMO-004", Name = "VLXD An Phú (mẫu)", Address = "TP. Hồ Chí Minh",
-                Contact = "Nguyễn Minh An", Email = "anphu@example.local" },
-            new Supplier { Code = "NCC-DEMO-005", Name = "Vật liệu Tân Thành (mẫu)", Address = "Đồng Nai",
-                Contact = "Trần Hoài Nam", Email = "tanthanh@example.local" },
-            new Supplier { Code = "NCC-DEMO-006", Name = "VLXD Bình Minh (mẫu)", Address = "Bình Dương",
-                Contact = "Lê Thu Bình", Email = "binhminh@example.local" }
+            Supplier("NCC001", "VLXD Hải Phát", "TP. Hồ Chí Minh", "Nguyễn Minh Hải", "haiphat"),
+            Supplier("NCC002", "VLXD An Phú", "Bình Dương", "Phạm Hoàng An", "anphu"),
+            Supplier("NCC003", "Xi măng Bỉm Sơn", "Thanh Hóa", "Lê Thị Mai", "bimson"),
+            Supplier("NCC004", "Đá Đông Nam", "Đồng Nai", "Trần Quốc Nam", "dongnam"),
+            Supplier("NCC005", "VLXD Tân Thành", "Bà Rịa - Vũng Tàu", "Trần Hoài Nam", "tanthanh"),
+            Supplier("NCC006", "VLXD Bình Minh", "Bình Dương", "Lê Thu Bình", "binhminh")
         };
-        foreach (var supplier in sampleSuppliers)
+        db.Suppliers.AddRange(suppliers);
+
+        var cement = Material("Xi măng PCB40", "Xi măng", "bao", 91000);
+        var stone = Material("Đá 1x2", "Cát đá", "m³", 338000);
+        var sand = Material("Cát xây dựng", "Cát đá", "m³", 275000);
+        var steel = Material("Thép D16", "Sắt thép", "kg", 17500);
+        var brick = Material("Gạch tuynel", "Gạch xây dựng", "viên", 1800);
+        db.Materials.AddRange(cement, stone, sand, steel, brick);
+        db.MaterialGroups.AddRange(new[]
         {
-            if (!await db.Suppliers.AnyAsync(x => x.Code == supplier.Code))
-                db.Suppliers.Add(supplier);
-        }
+            cement.Group, stone.Group, steel.Group, brick.Group
+        }.Select(group => new MaterialGroup { Name = group, Description = "Nhóm vật liệu trong danh mục đồ án." }));
+
+        db.EvaluationCriteria.AddRange(
+            Criterion("PRICE", "Giá cả vật liệu", 30, "So sánh đơn giá của cùng vật liệu và đơn vị tính."),
+            Criterion("QUALITY", "Chất lượng vật liệu", 30, "Tỷ lệ số lượng đạt trên số lượng đã kiểm tra."),
+            Criterion("ONTIME", "Tiến độ giao hàng", 25, "Tỷ lệ đơn giao đúng hoặc trước hạn."),
+            Criterion("QUANTITY", "Đáp ứng số lượng", 10, "Tỷ lệ số lượng thực nhận so với số đặt."),
+            Criterion("SERVICE", "Dịch vụ", 5, "Điểm dịch vụ ghi trên phiếu kiểm tra."));
         await db.SaveChangesAsync();
 
-        var suppliers = await db.Suppliers.Where(x => x.Active).OrderBy(x => x.Id).ToListAsync();
-        var materials = await db.Materials.OrderBy(x => x.Id).ToListAsync();
-        if (suppliers.Count == 0 || materials.Count == 0) return;
-        var cement = materials.FirstOrDefault(x => x.Unit.Contains("bao", StringComparison.OrdinalIgnoreCase)) ?? materials[0];
+        var cementHaiPhat = Order(1, suppliers[0], cement, 100, 91000, -22, -17);
+        var cementAnPhu = Order(2, suppliers[1], cement, 100, 87000, -21, -15);
+        var cementBimSon = Order(3, suppliers[2], cement, 100, 94000, -19, -14);
+        var stoneDongNam = Order(4, suppliers[3], stone, 16, 338000, -16, -11);
+        var stoneTanThanh = Order(5, suppliers[4], stone, 16, 326000, -14, -9);
+        var stoneBinhMinh = Order(6, suppliers[5], stone, 16, 349000, -9, 3);
+        var incomingCement = Order(7, suppliers[0], cement, 60, 91500, -3, 2);
+        var pendingStone = Order(8, suppliers[3], stone, 10, 340000, -2, 8);
+        var steelLine = Extra(cementHaiPhat, steel, 100, 17200);
+        var sandLine = Extra(stoneDongNam, sand, 5, 278000);
+        var brickLine = Extra(stoneTanThanh, brick, 200, 1850);
+        incomingCement.Status = "Đang giao";
+        db.PurchaseOrders.AddRange(cementHaiPhat, cementAnPhu, cementBimSon, stoneDongNam,
+            stoneTanThanh, stoneBinhMinh, incomingCement, pendingStone);
+        await db.SaveChangesAsync();
 
-        // Three suppliers × three months of purchase history for the same real material/unit.
-        var knownProviderIds = await db.PurchaseOrders.Where(x => x.MaterialId == cement.Id).Select(x => x.SupplierId)
-            .Union(db.PurchaseOrderLines.Where(x => x.MaterialId == cement.Id).Select(x => x.PurchaseOrder!.SupplierId))
-            .Distinct().ToListAsync();
-        var priceSuppliers = suppliers.Where(x => knownProviderIds.Contains(x.Id)).Take(3).ToList();
-        var priceBases = new[] { 85000m, 87000m, 82000m };
-        for (var si = 0; si < priceSuppliers.Count; si++)
-        for (var monthOffset = 2; monthOffset >= 0; monthOffset--)
+        var orders = new[] { cementHaiPhat, cementAnPhu, cementBimSon, stoneDongNam, stoneTanThanh, stoneBinhMinh };
+        db.DeliveryScheduleChanges.AddRange(
+            Schedule(cementAnPhu, -17, -15, -19, "Nhà cung cấp dời xe sang chuyến sau."),
+            Schedule(stoneBinhMinh, -4, 3, -6, "Chia hai đợt nhận để sắp xếp bãi chứa."),
+            Schedule(incomingCement, 1, 2, -1, "Kho đổi ca tiếp nhận."));
+
+        var xiHaiPhatFirst = Lot(cement, "XM-HP-01", 60, -19, certificate: "COA-HP-01");
+        var xiHaiPhatSecond = Lot(cement, "XM-HP-02", 40, -17);
+        var xiAnPhu = Lot(cement, "XM-AP-01", 100, -15, certificate: "COA-AP-01");
+        var xiBimSon = Lot(cement, "XM-BS-01", 100, -13);
+        var daDongNam = Lot(stone, "DA-DN-01", 16, -11, certificate: "COA-DN-01");
+        var daTanThanh = Lot(stone, "DA-TT-01", 16, -9);
+        var daBinhMinh = Lot(stone, "DA-BM-01", 12, -5);
+        Batch(cementHaiPhat, -19, "PG-MAU-001", xiHaiPhatFirst);
+        Batch(cementHaiPhat, -17, "PG-MAU-002", xiHaiPhatSecond, Lot(steel, "THEP-HP-01", 100, -17, steelLine.Id));
+        Batch(cementAnPhu, -15, "PG-MAU-003", xiAnPhu);
+        Batch(cementBimSon, -13, "PG-MAU-004", xiBimSon);
+        Batch(stoneDongNam, -11, "PG-MAU-005", daDongNam, Lot(sand, "CAT-DN-01", 5, -11, sandLine.Id));
+        Batch(stoneTanThanh, -9, "PG-MAU-006", daTanThanh, Lot(brick, "GACH-TT-01", 200, -9, brickLine.Id));
+        Batch(stoneBinhMinh, -5, "PG-MAU-007", daBinhMinh);
+
+        var inspections = new[]
         {
-            var date = new DateTime(DateTime.Today.AddMonths(-monthOffset).Year, DateTime.Today.AddMonths(-monthOffset).Month, 10);
-            var code = $"DEMO-PRICE-{priceSuppliers[si].Id}-{date:yyMM}";
-            if (await db.PurchaseOrders.AnyAsync(x => x.Code == code)) continue;
-            var price = priceBases[si] + (monthOffset == 2 ? 3000 : monthOffset == 1 ? 1000 : 0);
-            db.PurchaseOrders.Add(new PurchaseOrder { Code = code, SupplierId = priceSuppliers[si].Id,
-                MaterialId = cement.Id, Quantity = 100, ReceivedQuantity = 100, UnitPrice = price,
-                OrderDate = date, ExpectedDate = date.AddDays(3), DeliveredDate = date.AddDays(3),
-                Status = "Đã giao", Quality = "Đạt yêu cầu",
-                Note = "DỮ LIỆU MẪU KIỂM THỬ: lịch sử giá theo tháng; có thể thao tác như đơn mua hàng." });
-        }
-        // Broaden the demo price history to the other catalog materials too.
-        // These are explicitly marked purchase-history test rows and are normal editable orders.
-        foreach (var material in materials.Where(x => x.Id != cement.Id))
-        {
-            var providers = material.Unit.Contains("kg", StringComparison.OrdinalIgnoreCase)
-                ? suppliers.Take(Math.Min(2, suppliers.Count)).ToList()
-                : suppliers.Count > 1 ? new List<Supplier> { suppliers[0], suppliers[^1] } : suppliers;
-            // Keep the steel demo history to the two current-month offers.
-            var firstMonthOffset = material.Name == "Thép xây dựng D16" ? 0 : 2;
-            for (var si = 0; si < providers.Count; si++)
-            for (var monthOffset = firstMonthOffset; monthOffset >= 0; monthOffset--)
+            Inspection(cementHaiPhat, xiHaiPhatFirst, 1, 60, 95, ""),
+            Inspection(cementHaiPhat, xiHaiPhatSecond, 2, 40, 95, ""),
+            Inspection(cementAnPhu, xiAnPhu, 3, 95, 90, "Năm bao rách hoặc bị ẩm."),
+            Inspection(cementBimSon, xiBimSon, 4, 98, 88, "Hai bao không đạt kiểm tra bao bì."),
+            Inspection(stoneDongNam, daDongNam, 5, 15, 90, "Một mét khối lẫn hạt ngoài quy cách."),
+            Inspection(stoneTanThanh, daTanThanh, 6, 14, 83, "Hai mét khối không đạt quy cách sàng."),
+            Inspection(stoneBinhMinh, daBinhMinh, 7, 12, 94, "")
+        };
+        db.QualityInspections.AddRange(inspections);
+        foreach (var order in orders)
+            order.Quality = inspections.Any(x => x.PurchaseOrder == order && x.RejectedQuantity > 0)
+                ? "Không đạt" : "Đạt yêu cầu";
+
+        db.PurchaseInvoices.AddRange(
+            Invoice(cementHaiPhat, "HDON-MAU-001", -16, 100, new PurchaseInvoiceLine { PurchaseOrderLineId = steelLine.Id, Quantity = 100 }),
+            Invoice(cementAnPhu, "HDON-MAU-002", -14, 102),
+            Invoice(stoneBinhMinh, "HDON-MAU-003", -4, 16));
+        db.MaterialReturns.AddRange(
+            Return(inspections[2], 5, -14, "Đổi năm bao rách hoặc ẩm."),
+            Return(inspections[3], 2, -12, "Trả hai bao lỗi bao bì.", -11),
+            Return(inspections[5], 2, -8, "Đổi phần đá không đúng quy cách.", -7, -5));
+
+        db.PurchaseRequests.AddRange(
+            Request(1, cement, suppliers[0], buyer, 100, -25, "Đã phê duyệt", "Mua xi măng cho đợt đổ bê tông.", cementHaiPhat.Id),
+            Request(2, stone, suppliers[5], inspector, 8, -3, "Đã phê duyệt", "Mua đá cho phần nền tiếp theo."),
+            Request(3, sand, suppliers[3], buyer, 6, -1, "Chờ phê duyệt", "Dự trù cát trát tường."),
+            Request(4, steel, suppliers[0], inspector, 300, -6, "Đã từ chối", "Tăng dự trữ thép cho tháng tới.",
+                rejection: "Kho vẫn còn đủ thép cho kế hoạch hiện tại."));
+
+        db.SupplierContracts.AddRange(
+            Contract(1, suppliers[0], "Cung cấp xi măng PCB40", -45, 150, 95000000),
+            Contract(2, suppliers[3], "Cung cấp đá xây dựng", -60, 21, 62000000),
+            Contract(3, suppliers[4], "Cung cấp đá và gạch", -110, -12, 48000000));
+        db.SupplierDocuments.AddRange(
+            Document(suppliers[0], "Giấy phép", "Giấy phép kinh doanh Hải Phát", "GP-HP-01", 180),
+            Document(suppliers[1], "Chứng nhận", "Chứng nhận chất lượng An Phú", "CN-AP-01", 14),
+            Document(suppliers[3], "Giấy phép", "Giấy phép khai thác Đông Nam", "GP-DN-01", -6),
+            Document(suppliers[5], "Tài liệu khác", "Hồ sơ năng lực Bình Minh", "HS-BM-01", null));
+
+        db.UserActivityLogs.AddRange(
+            Activity(admin, "Khởi tạo tài khoản", "Tài khoản quản trị đồ án."),
+            Activity(buyer, "Khởi tạo tài khoản", "Nhân viên lập yêu cầu và đơn mua."),
+            Activity(inspector, "Khởi tạo tài khoản", "Nhân viên giao nhận và nghiệm thu."),
+            Activity(guest, "Khởi tạo tài khoản", "Khách xem danh mục."));
+        await db.SaveChangesAsync();
+
+        var periodStart = today.AddDays(-30);
+        var scores = await SupplierScores.Get(db, from: periodStart, to: today);
+        db.SupplierEvaluationSnapshots.AddRange(scores.Where(x => x.Total.HasValue).Take(3)
+            .Select(score => new SupplierEvaluationSnapshot
             {
-                var month = DateTime.Today.AddMonths(-monthOffset);
-                var date = new DateTime(month.Year, month.Month, 10);
-                var code = $"DEMO-PRICE-{material.Id}-{providers[si].Id}-{date:yyMM}";
-                if (await db.PurchaseOrders.AnyAsync(x => x.Code == code)) continue;
-                var factor = si == 0 ? 1.00m : 1.04m;
-                var price = Math.Round(material.ReferencePrice * factor + monthOffset * 250m, 0);
-                db.PurchaseOrders.Add(new PurchaseOrder { Code = code, SupplierId = providers[si].Id,
-                    MaterialId = material.Id, Quantity = 50, ReceivedQuantity = 50, UnitPrice = price,
-                    OrderDate = date, ExpectedDate = date.AddDays(3), DeliveredDate = date.AddDays(3),
-                    Status = "Đã giao", Quality = "Đạt yêu cầu",
-                    Note = "DỮ LIỆU MẪU KIỂM THỬ: lịch sử giá cho vật liệu này; chỉnh sửa/xóa theo nghiệp vụ." });
+                SupplierId = score.Supplier.Id, MaterialGroup = "Tất cả", PeriodStart = periodStart, PeriodEnd = today,
+                TotalScore = (decimal)score.Total!.Value, SavedBy = admin.Username,
+                CriteriaJson = JsonSerializer.Serialize(new { score.Price, score.Quality, score.OnTime, score.Quantity, score.Service })
+            }));
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        AppUser User(string username, string displayName, string role, string password)
+        {
+            var user = new AppUser { Username = username, DisplayName = displayName, Role = role };
+            user.PasswordHash = hasher.HashPassword(user, password);
+            return user;
+        }
+
+        PurchaseOrder Order(int number, Supplier supplier, Material material, decimal quantity, decimal price, int ordered, int expected) =>
+            new() { Code = $"DMH-MAU-{number:000}", Supplier = supplier, Material = material, Quantity = quantity,
+                UnitPrice = price, OrderDate = today.AddDays(ordered), ExpectedDate = today.AddDays(expected),
+                Note = "Đơn mua mẫu cho luồng thực hành của đồ án." };
+
+        DeliveryScheduleChange Schedule(PurchaseOrder order, int previous, int next, int changed, string reason) =>
+            new() { PurchaseOrder = order, PreviousDate = today.AddDays(previous), NewDate = today.AddDays(next),
+                Reason = reason, ChangedBy = buyer.Username, ChangedAt = today.AddDays(changed).AddHours(9) };
+
+        DeliveryLot Lot(Material material, string code, decimal quantity, int received, int? lineId = null, string? certificate = null) =>
+            new() { Material = material, PurchaseOrderLineId = lineId, LotCode = code, Quantity = quantity,
+                ManufacturedDate = today.AddDays(received - 10), CertificateNumber = certificate ?? "",
+                Certificate = certificate == null ? null : SamplePdf(certificate) };
+
+        void Batch(PurchaseOrder order, int day, string note, params DeliveryLot[] lots)
+        {
+            var received = today.AddDays(day);
+            db.DeliveryBatches.Add(new DeliveryBatch { PurchaseOrder = order, ReceivedDate = received,
+                DeliveryNoteNumber = note, Lots = lots.ToList() });
+            foreach (var lot in lots)
+            {
+                if (lot.PurchaseOrderLineId is int lineId)
+                    order.AdditionalLines.Single(line => line.Id == lineId).ReceivedQuantity += lot.Quantity;
+                else
+                    order.ReceivedQuantity += lot.Quantity;
             }
-        }
-        await db.SaveChangesAsync();
 
-        var staff = await db.Users.Where(x => x.Role == "Nhân viên").OrderBy(x => x.Username).ToListAsync();
-        var delivered = await db.PurchaseOrders.Where(x => x.DeliveredDate.HasValue && x.ReceivedQuantity > 0)
-            .OrderBy(x => x.OrderDate).ToListAsync();
-        var outcomeNames = new[] { "Đạt một phần", "Đạt", "Không đạt", "Đạt", "Đạt một phần" };
-        var defects = new[]
+            var complete = order.ReceivedQuantity >= order.Quantity
+                && order.AdditionalLines.All(line => line.ReceivedQuantity >= line.Quantity);
+            order.DeliveredDate = complete ? received : null;
+            order.Status = !complete ? "Đang giao" : received > order.ExpectedDate ? "Giao trễ" : "Đã giao";
+        }
+
+        QualityInspection Inspection(PurchaseOrder order, DeliveryLot lot, int number, decimal accepted,
+            int service, string defects)
         {
-            "Mẫu kiểm thử: một số bao rách, có dấu hiệu ẩm; xác nhận theo tình trạng thực tế khi nghiệm thu.",
-            "Mẫu kiểm thử: quy cách và bao bì đạt; cần đối chiếu chứng từ lô hàng.",
-            "Mẫu kiểm thử: lô hàng không đạt quy cách; cần ghi rõ vị trí/lý do và ảnh minh chứng.",
-            "Mẫu kiểm thử: đủ số lượng, không phát hiện lỗi bằng mắt thường.",
-            "Mẫu kiểm thử: một phần vật liệu sai quy cách; phân loại số lượng đạt và lỗi."
+            var rejected = lot.Quantity - accepted;
+            return new QualityInspection { Code = $"KTCL-MAU-{number:000}", PurchaseOrder = order, DeliveryLot = lot,
+                Material = lot.Material, Inspector = inspector, QuantityReceived = lot.Quantity,
+                AcceptedQuantity = accepted, RejectedQuantity = rejected, Outcome = rejected == 0 ? "Đạt" : "Đạt một phần",
+                ServiceRating = service, DefectDescription = defects, InspectedAt = lot.ManufacturedDate!.Value.AddDays(10).AddHours(14) };
+        }
+
+        PurchaseInvoice Invoice(PurchaseOrder order, string number, int day, decimal quantity, params PurchaseInvoiceLine[] additional) =>
+            new() { PurchaseOrder = order, Number = number, IssuedDate = today.AddDays(day),
+                Lines = [new PurchaseInvoiceLine { Quantity = quantity }, .. additional] };
+
+        MaterialReturn Return(QualityInspection inspection, decimal quantity, int created, string reason,
+            int? received = null, int? replacement = null) =>
+            new() { QualityInspection = inspection, Quantity = quantity, Reason = reason, CreatedAt = today.AddDays(created),
+                SupplierReceivedDate = received.HasValue ? today.AddDays(received.Value) : null,
+                ReplacementDate = replacement.HasValue ? today.AddDays(replacement.Value) : null,
+                ReceivedNote = received.HasValue ? "Nhà cung cấp đã ký nhận hàng lỗi." : null,
+                ReplacementNote = replacement.HasValue ? "Đã xác nhận đủ số lượng giao bù." : null };
+
+        PurchaseRequest Request(int number, Material material, Supplier supplier, AppUser requester,
+            decimal quantity, int day, string status, string reason, int? orderId = null, string? rejection = null) =>
+            new() { Code = $"YC-MAU-{number:000}", Material = material, MaterialName = material.Name,
+                MaterialGroup = material.Group, Unit = material.Unit, Quantity = quantity, SuggestedSupplier = supplier,
+                EstimatedUnitPrice = material.ReferencePrice, Reason = reason, Status = status, RequestedBy = requester,
+                RequestedAt = today.AddDays(day), ReviewedBy = status == "Chờ phê duyệt" ? null : admin,
+                ReviewedAt = status == "Chờ phê duyệt" ? null : today.AddDays(day + 1),
+                PurchaseOrderId = orderId, RejectionReason = rejection };
+
+        SupplierContract Contract(int number, Supplier supplier, string name, int start, int end, decimal value) =>
+            new() { Code = $"HD-MAU-{number:000}", Name = name, Supplier = supplier,
+                SignedDate = today.AddDays(start), StartDate = today.AddDays(start), EndDate = today.AddDays(end),
+                Value = value, PaymentTerms = "Đối chiếu đủ chứng từ trước khi thanh toán.",
+                Status = end < 0 ? "Hết hạn" : end <= 30 ? "Sắp hết hạn" : "Đang hiệu lực",
+                UpdatedAt = today.AddDays(start),
+                Changes = [new ContractChangeLog { Action = "Tạo hợp đồng", Details = "Lưu thông tin hợp đồng mẫu.",
+                    ChangedBy = admin.Username, ChangedAt = today.AddDays(start) }] };
+
+        SupplierDocument Document(Supplier supplier, string category, string title, string number, int? expires) =>
+            new() { Supplier = supplier, Category = category, Title = title, Number = number,
+                ExpiresOn = expires.HasValue ? today.AddDays(expires.Value) : null, Attachment = SamplePdf(number) };
+
+        UserActivityLog Activity(AppUser user, string action, string details) => new()
+            { SubjectUser = user, Action = action, Details = details, Actor = admin.Username, OccurredAt = today.AddDays(-27) };
+    }
+
+    public static async Task AddCatalogComparisonsAsync(AppDbContext db)
+    {
+        if (!await db.PurchaseOrders.AnyAsync(order => order.Code == "DMH-MAU-001")) return;
+
+        var names = new[] { "Cát xây dựng", "Thép D16", "Gạch tuynel" };
+        var materials = await db.Materials.Where(material => names.Contains(material.Name)).ToListAsync();
+        var suppliers = await db.Suppliers.Where(supplier => supplier.Code == "NCC001" || supplier.Code == "NCC005")
+            .ToDictionaryAsync(supplier => supplier.Code);
+        var inspector = await db.Users.FirstOrDefaultAsync(user => user.Username == "nhanvien02" && user.IsActive);
+        if (materials.Count != names.Length || suppliers.Count != 2 || inspector == null) return;
+
+        var values = new[]
+        {
+            (Code: "DMH-MAU-009", Supplier: "NCC001", Age: 4, Prices: new[] { 274000m, 17000m, 1890m }, Accepted: new[] { 12m, 120m, 280m }),
+            (Code: "DMH-MAU-010", Supplier: "NCC005", Age: 3, Prices: new[] { 268000m, 17800m, 1780m }, Accepted: new[] { 11m, 116m, 300m })
         };
-        if (delivered.Count > 0 && staff.Count > 0)
-        for (var i = 0; i < 5; i++)
-        {
-            var code = $"KTCL-DEMO-{i + 1:000}";
-            if (await db.QualityInspections.AnyAsync(x => x.Code == code)) continue;
-            var order = delivered[i % delivered.Count];
-            var received = Math.Max(.01m, Math.Round(order.ReceivedQuantity * .4m, 2));
-            var rejected = i switch { 0 => Math.Max(.01m, Math.Round(received * .05m, 2)), 2 => received,
-                4 => Math.Max(.01m, Math.Round(received * .1m, 2)), _ => 0m };
-            var accepted = received - rejected;
-            var outcome = rejected == 0 ? "Đạt" : accepted == 0 ? "Không đạt" : "Đạt một phần";
-            db.QualityInspections.Add(new QualityInspection { Code = code, PurchaseOrderId = order.Id,
-                MaterialId = order.MaterialId, QuantityReceived = received, AcceptedQuantity = accepted,
-                RejectedQuantity = rejected, Outcome = outcome, DefectDescription = defects[i],
-                ServiceRating = i == 2 ? 55 : 80 + i * 3,
-                InspectorId = staff[i % staff.Count].Id,
-                InspectedAt = order.DeliveredDate!.Value.Date.AddDays(Math.Min(i, 1)) });
-        }
-        await db.SaveChangesAsync();
+        var quantities = new[] { 12m, 120m, 300m };
 
-        var inspector = staff.FirstOrDefault(x => x.IsActive);
-        if (inspector != null && cement.ReferencePrice > 0)
+        foreach (var sample in values)
         {
-            var scenarios = new[]
+            if (await db.PurchaseOrders.AnyAsync(order => order.Code == sample.Code)) continue;
+            var delivered = DateTime.Today.AddDays(-sample.Age);
+            var materialsByOrder = names.Select(name => materials.Single(material => material.Name == name)).ToArray();
+            var order = new PurchaseOrder
             {
-                (PriceFactor: .96m, Received: 100m, Rejected: 0m, LateDays: 0, Service: 95),
-                (PriceFactor: 1.00m, Received: 95m, Rejected: 5m, LateDays: 2, Service: 82),
-                (PriceFactor: 1.04m, Received: 90m, Rejected: 10m, LateDays: 1, Service: 74)
+                Code = sample.Code, Supplier = suppliers[sample.Supplier], Material = materialsByOrder[0],
+                Quantity = quantities[0], ReceivedQuantity = quantities[0], UnitPrice = sample.Prices[0],
+                OrderDate = delivered.AddDays(-3), ExpectedDate = delivered, DeliveredDate = delivered,
+                Status = "Đã giao", Quality = "Không đạt", Note = "Đơn mẫu để so sánh cát, thép và gạch."
             };
-            var comparisonSuppliers = suppliers.Take(scenarios.Length).ToList();
-            for (var i = 0; i < comparisonSuppliers.Count; i++)
+            var batch = new DeliveryBatch { PurchaseOrder = order, ReceivedDate = delivered,
+                DeliveryNoteNumber = $"PG-{sample.Code}" };
+            for (var index = 0; index < materialsByOrder.Length; index++)
             {
-                var code = $"DEMO-CRITERIA-{i + 1:000}";
-                if (await db.PurchaseOrders.AnyAsync(x => x.Code == code)) continue;
-
-                var scenario = scenarios[i];
-                var expectedDate = DateTime.Today.AddDays(-5);
-                var order = new PurchaseOrder
+                var material = materialsByOrder[index];
+                PurchaseOrderLine? additional = null;
+                if (index > 0)
                 {
-                    Code = code,
-                    SupplierId = comparisonSuppliers[i].Id,
-                    MaterialId = cement.Id,
-                    Quantity = 100,
-                    ReceivedQuantity = scenario.Received,
-                    UnitPrice = Math.Max(.01m, Math.Round(cement.ReferencePrice * scenario.PriceFactor, 2)),
-                    OrderDate = expectedDate.AddDays(-4),
-                    ExpectedDate = expectedDate,
-                    DeliveredDate = expectedDate.AddDays(scenario.LateDays),
-                    Status = scenario.LateDays == 0 ? "Đã giao" : "Giao trễ",
-                    Quality = scenario.Rejected == 0 ? "Đạt yêu cầu" : "Không đạt",
-                    Note = "DỮ LIỆU MẪU: so sánh giá và đánh giá kết quả giao hàng."
+                    additional = Extra(order, material, quantities[index], sample.Prices[index]);
+                    additional.ReceivedQuantity = quantities[index];
+                }
+                var lot = new DeliveryLot
+                {
+                    Material = material, PurchaseOrderLine = additional, LotCode = $"{sample.Code}-L{index + 1}",
+                    Quantity = quantities[index], ManufacturedDate = delivered.AddDays(-10)
                 };
+                batch.Lots.Add(lot);
+                var rejected = quantities[index] - sample.Accepted[index];
                 db.QualityInspections.Add(new QualityInspection
                 {
-                    Code = $"KTCL-TC-DEMO-{i + 1:000}",
-                    PurchaseOrder = order,
-                    MaterialId = cement.Id,
-                    QuantityReceived = scenario.Received,
-                    AcceptedQuantity = scenario.Received - scenario.Rejected,
-                    RejectedQuantity = scenario.Rejected,
-                    Outcome = scenario.Rejected == 0 ? "Đạt" : "Đạt một phần",
-                    DefectDescription = scenario.Rejected == 0 ? "Mẫu: vật liệu đạt quy cách." : "Mẫu: một phần vật liệu sai quy cách.",
-                    ServiceRating = scenario.Service,
-                    InspectorId = inspector.Id,
-                    InspectedAt = order.DeliveredDate.Value
+                    Code = $"KT-{sample.Code}-{index + 1}", PurchaseOrder = order, PurchaseOrderLine = additional,
+                    DeliveryLot = lot, Material = material, Inspector = inspector, QuantityReceived = quantities[index],
+                    AcceptedQuantity = sample.Accepted[index], RejectedQuantity = rejected,
+                    Outcome = rejected == 0 ? "Đạt" : "Đạt một phần",
+                    DefectDescription = rejected == 0 ? "" : "Lô mẫu có phần sai quy cách khi nghiệm thu.",
+                    ServiceRating = 90, InspectedAt = delivered.AddHours(13)
                 });
             }
-            await db.SaveChangesAsync();
+            db.DeliveryBatches.Add(batch);
         }
 
-        for (var i = 0; i < 4; i++)
-        {
-            var code = $"HD-DEMO-{i + 1:0000}";
-            if (await db.SupplierContracts.AnyAsync(x => x.Code == code)) continue;
-            var today = DateTime.Today;
-            var starts = today.AddMonths(-2);
-            var end = i switch { 0 => today.AddMonths(6), 1 => today.AddDays(15), 2 => today.AddDays(-30), _ => today.AddMonths(4) };
-            var contract = new SupplierContract { Code = code,
-                Name = i switch { 0 => "Hợp đồng mẫu cung cấp xi măng", 1 => "Hợp đồng mẫu sắp hết hạn",
-                    2 => "Hợp đồng mẫu đã hết hạn", _ => "Hợp đồng mẫu đã thanh lý" },
-                SupplierId = suppliers[i % suppliers.Count].Id, SignedDate = starts, StartDate = starts, EndDate = end,
-                Value = 75000000 + i * 10000000, PaymentTerms = "Dữ liệu mẫu: chuyển khoản sau nghiệm thu; thay bằng điều khoản đã ký.",
-                Status = i == 3 ? "\u0110\u00e3 thanh l\u00fd" : i == 2 ? "Hết hạn" : i == 1 ? "Sắp hết hạn" : "Đang hiệu lực",
-                UpdatedAt = DateTime.Now };
-            db.SupplierContracts.Add(contract);
-            await db.SaveChangesAsync();
-            db.ContractChangeLogs.Add(new ContractChangeLog { ContractId = contract.Id, Action = "Tạo dữ liệu mẫu",
-                Details = "Bản ghi mẫu liên kết nhà cung cấp; không có tệp hợp đồng thật.", ChangedBy = "DEMO-SEED" });
-        }
-        var terminatedSample = await db.SupplierContracts.FirstOrDefaultAsync(x => x.Code == "HD-DEMO-0004");
-        if (terminatedSample != null && terminatedSample.Status != "\u0110\u00e3 thanh l\u00fd")
-        { terminatedSample.Status = "\u0110\u00e3 thanh l\u00fd"; terminatedSample.UpdatedAt = DateTime.Now; }
         await db.SaveChangesAsync();
+    }
 
-        var sampleRequests = new[]
+    private static Supplier Supplier(string code, string name, string address, string contact, string alias) =>
+        new() { Code = code, Name = name, Address = address, Contact = contact, Email = $"{alias}@example.local" };
+
+    private static Material Material(string name, string group, string unit, decimal price) =>
+        new() { Name = name, Group = group, Unit = unit, ReferencePrice = price };
+
+    private static EvaluationCriterion Criterion(string code, string name, decimal weight, string description) =>
+        new() { Code = code, Name = name, Weight = weight, Description = description };
+
+    private static PurchaseOrderLine Extra(PurchaseOrder order, Material material, decimal quantity, decimal price)
+    {
+        var line = new PurchaseOrderLine { Material = material, Quantity = quantity, UnitPrice = price };
+        order.AdditionalLines.Add(line);
+        return line;
+    }
+
+    private static WorkflowAttachment SamplePdf(string reference)
+    {
+        var body = $"BT /F1 16 Tf 48 790 Td (Sample document: {reference}) Tj ET";
+        var objects = new[]
         {
-            ("YC-DEMO-0001", "Chờ phê duyệt", 0, "Kho vật liệu sắp hết, cần bổ sung cho kế hoạch thi công.", (string?)null),
-            ("YC-DEMO-0002", "Đã phê duyệt", 1, "Bổ sung vật liệu phục vụ công trình đang triển khai.", (string?)null),
-            ("YC-DEMO-0003", "Đã từ chối", 2, "Đề xuất mua thêm vật liệu.", "Số lượng mua vượt nhu cầu hiện tại."),
-            ("YC-DEMO-0004", "Chờ phê duyệt", 3, "Dự phòng tồn kho tháng tới.", (string?)null),
-            ("YC-DEMO-0005", "Đã phê duyệt", 4, "Bổ sung theo lịch dự kiến.", (string?)null)
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            $"<< /Length {body.Length} >>\nstream\n{body}\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
         };
-        for (var i = 0; i < sampleRequests.Length; i++)
+        var pdf = new StringBuilder("%PDF-1.4\n");
+        var offsets = new List<int>();
+        for (var i = 0; i < objects.Length; i++)
         {
-            var spec = sampleRequests[i];
-            if (await db.PurchaseRequests.AnyAsync(x => x.Code == spec.Item1)) continue;
-            var material = materials[i % materials.Count];
-            var requester = staff.Count == 0 ? admin : staff[i % staff.Count];
-            var status = spec.Item2 switch { "Chờ phê duyệt" => "Chờ phê duyệt", "Đã phê duyệt" => "Đã phê duyệt", _ => "Đã từ chối" };
-            db.PurchaseRequests.Add(new PurchaseRequest { Code = spec.Item1, MaterialId = material.Id,
-                MaterialName = material.Name, MaterialGroup = material.Group, Unit = material.Unit,
-                Quantity = 20 + 10 * i, Reason = "DỮ LIỆU MẪU: " + spec.Item4,
-                SuggestedSupplierId = suppliers[i % suppliers.Count].Id, EstimatedUnitPrice = material.ReferencePrice,
-                Status = status, RequestedById = requester.Id, RequestedAt = DateTime.Now.AddDays(-i - 1),
-                ReviewedById = status == "Chờ phê duyệt" ? null : admin.Id,
-                ReviewedAt = status == "Chờ phê duyệt" ? null : DateTime.Now.AddDays(-i),
-                RejectionReason = spec.Item5 });
+            offsets.Add(pdf.Length);
+            pdf.Append($"{i + 1} 0 obj\n{objects[i]}\nendobj\n");
         }
-        await db.SaveChangesAsync();
-
-        var demoAdminNotifications = new (string Key, string Title, string Message, string Severity, string Url)[]
-        {
-            ("late-order", "Đơn hàng cần theo dõi", "Đơn chưa có ngày giao thực tế; kiểm tra lịch giao nhận.", "Cao", "/Management/Deliveries"),
-            ("late-rate", "Theo dõi tiến độ nhà cung cấp", "Mở báo cáo đánh giá để xem lịch sử giao trễ từ đơn hàng.", "Vừa", "/Management/Evaluations"),
-            ("quality", "Phiếu kiểm tra chất lượng mẫu", "Có phiếu mẫu ghi nhận vật liệu không đạt/đạt một phần.", "Cao", "/Features/Inspections"),
-            ("request-pending", "Yêu cầu mua chờ phê duyệt", "Có yêu cầu mẫu đang chờ Admin xử lý.", "Vừa", "/Features/Requests"),
-            ("contract-expiring", "Hợp đồng sắp hết hạn", "Mẫu HD-DEMO-0002 còn 15 ngày theo dõi hạn.", "Cao", "/Features/Contracts"),
-            ("supplier-score", "Bảng điểm nhà cung cấp", "Điểm hiện tại được tính từ đơn hàng, giao nhận và phiếu kiểm tra.", "Thông tin", "/Management/Evaluations"),
-            ("request-rejected", "Yêu cầu mua đã từ chối", "Mẫu YC-DEMO-0003 có lý do từ chối trong danh sách.", "Vừa", "/Features/Requests"),
-            ("user-suspended", "Tài khoản mẫu đang tạm ngưng", "Mở quản lý tài khoản để xem lý do và thử kích hoạt lại.", "Cao", "/Account/Users")
-        };
-        var notificationUsers = await db.Users.Where(x => x.IsActive).ToListAsync();
-        foreach (var recipient in notificationUsers)
-        foreach (var n in demoAdminNotifications)
-            if (!await db.SystemNotifications.AnyAsync(x => x.UserId == recipient.Id && x.NotificationKey == "DEMO:" + n.Key))
-                db.SystemNotifications.Add(new SystemNotification { UserId = recipient.Id, NotificationKey = "DEMO:" + n.Key,
-                    Title = n.Title, Message = n.Message, Severity = n.Severity,
-                    TargetUrl = recipient.Role == "Admin" || n.Url != "/Account/Users" ? n.Url : "/Features/Notifications",
-                    CreatedAt = DateTime.Now.AddMinutes(-demoAdminNotifications.Length) });
-
-        var periodStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-        var scores = await SupplierScores.Get(db);
-        foreach (var score in scores.Where(x => x.Total.HasValue))
-            if (!await db.SupplierEvaluationSnapshots.AnyAsync(x => x.SupplierId == score.Supplier.Id && x.SavedBy == "DEMO-SEED" && x.PeriodStart == periodStart))
-                db.SupplierEvaluationSnapshots.Add(new SupplierEvaluationSnapshot { SupplierId = score.Supplier.Id,
-                    MaterialGroup = "Tất cả", PeriodStart = periodStart, PeriodEnd = DateTime.Today,
-                    TotalScore = (decimal)score.Total!.Value, SavedBy = "DEMO-SEED",
-                    CriteriaJson = System.Text.Json.JsonSerializer.Serialize(new { score.Price, score.Quality, score.OnTime, score.Quantity, score.Service }) });
-        await db.SaveChangesAsync();
+        var xref = pdf.Length;
+        pdf.Append($"xref\n0 {objects.Length + 1}\n0000000000 65535 f \n");
+        foreach (var offset in offsets)
+            pdf.Append(offset.ToString("D10", CultureInfo.InvariantCulture)).Append(" 00000 n \n");
+        pdf.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        return new WorkflowAttachment { FileName = $"{reference}-mau.pdf", ContentType = "application/pdf",
+            Content = Encoding.ASCII.GetBytes(pdf.ToString()) };
     }
 }

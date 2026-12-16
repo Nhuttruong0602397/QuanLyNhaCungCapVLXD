@@ -1,0 +1,29 @@
+﻿@using System.Globalization
+@model LotInspectionView
+@{
+    ViewData["Title"] = "Kiểm tra vật liệu theo lô";
+    string Quantity(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}
+<div class="content-title">
+    <div><h2>@Model.Lot.Material?.Name · Lô @Model.Lot.LotCode</h2><span class="muted">Phiếu giao @Model.Lot.DeliveryBatch?.DeliveryNoteNumber</span></div>
+    <a class="btn btn-light" asp-action="OrderTracking" asp-route-id="@Model.Lot.DeliveryBatch!.PurchaseOrderId">Về theo dõi đơn</a>
+</div>
+<section class="panel form-panel">
+    <p>Còn @Quantity(Model.Remaining) @Model.Lot.Material?.Unit chưa kiểm tra.</p>
+    @if (Model.Remaining > 0)
+    {
+        <form asp-action="InspectLot" asp-route-id="@Model.Lot.Id" method="post">
+            <div class="row g-3">
+                <div class="col-md-4"><label for="inspectedQuantity" class="form-label">Số lượng kiểm tra</label>
+                    <input id="inspectedQuantity" name="inspectedQuantity" class="form-control" type="number" min="0.01" max="@Quantity(Model.Remaining)" step="0.01" required/></div>
+                <div class="col-md-4"><label for="acceptedQuantity" class="form-label">Số lượng đạt</label>
+                    <input id="acceptedQuantity" name="acceptedQuantity" class="form-control" type="number" min="0" max="@Quantity(Model.Remaining)" step="0.01" required/></div>
+                <div class="col-md-4"><label for="serviceRating" class="form-label">Điểm dịch vụ (tùy chọn)</label>
+                    <input id="serviceRating" name="serviceRating" class="form-control" type="number" min="0" max="100" step="1"/></div>
+                <div class="col-12"><label for="defects" class="form-label">Mô tả lỗi nếu có phần không đạt</label>
+                    <textarea id="defects" name="defects" class="form-control" rows="3" maxlength="1000"></textarea></div>
+            </div>
+            <button class="btn btn-primary mt-3">Lưu phiếu kiểm tra</button>
+        </form>
+    }
+</section>
